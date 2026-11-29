@@ -14,6 +14,7 @@
  *  -- MD2211 (2006-10-12)
  */
 
+#include <algorithm>
 #include <bitset>
 #include <span>
 #include <stdlib.h>
@@ -40,6 +41,7 @@
 #include "compiler-cf_assert.h"
 #include "d_bitset.h"
 #include "d_range.h"
+#include "d_sdl_audio.h"
 #include "d_underlying_value.h"
 #include "d_uspan.h"
 #include "d_zip.h"
@@ -111,6 +113,29 @@ void digi_mixer_free_channel(const int channel_num)
 {
 	if (const auto o = channels.valid_index(channel_num))
 		channels.reset(*o);
+}
+
+struct mixdigi_loop_effect {
+	std::span<const uint8_t> sample;
+	sound_loop_state loop;
+};
+
+static void SDLCALL mixdigi_loop_effect_callback(int, void *const stream, const int len, void *const udata) {
+	auto &effect = *static_cast<mixdigi_loop_effect *>(udata);
+	std::span output{static_cast<uint8_t *>(stream), static_cast<std::size_t>(len)};
+	while (!output.empty()) {
+		if (effect.loop.position == effect.loop.end)
+			effect.loop.position = effect.loop.begin;
+		const auto count{std::min(output.size(), effect.loop.end - effect.loop.position)};
+		const auto input{effect.sample.subspan(effect.loop.position, count)};
+		std::ranges::copy(input, output.begin());
+		effect.loop.position += count;
+		output = output.subspan(count);
+	}
+}
+
+static void SDLCALL mixdigi_loop_effect_done(int, void *const udata) {
+	delete static_cast<mixdigi_loop_effect *>(udata);
 }
 
 }
@@ -535,19 +560,33 @@ sound_channel digi_mixer_start_sound(sound_effect soundnum, const fix volume, co
 		return sound_channel::None;
 
 	mixdigi_convert_sound(soundnum);
+	auto &chunk = SoundChunks[soundnum];
 
 	const int mix_pan = fix2byte(static_cast<fix>(pan));
 #if MIX_DIGI_DEBUG
 	con_printf(CON_DEBUG, "digi_start_sound %d, volume=%d, pan %d (start=%d, end=%d)", soundnum, volume, mix_pan, loop_start, loop_end);
-#else
-	(void)loop_start;
-	(void)loop_end;
 #endif
 
 	const int mix_loop = looping * -1;
-	Mix_PlayChannel(channel, &(SoundChunks[soundnum]), mix_loop);
+	if (looping && chunk.alen && loop_start >= 0 && loop_end > loop_start &&
+		std::cmp_less_equal(loop_end, GameSounds[soundnum].length)) {
+		const auto source_length{GameSounds[soundnum].length};
+		if (chunk.alen % source_length)
+			Error("Converted sound %u length %u is not divisible by source length %u", static_cast<unsigned>(soundnum), static_cast<unsigned>(chunk.alen), static_cast<unsigned>(source_length));
+		const auto output_per_input{chunk.alen / source_length};
+		auto effect = std::make_unique<mixdigi_loop_effect>(mixdigi_loop_effect{
+			.sample{chunk.abuf, chunk.alen},
+			.loop{0, static_cast<std::size_t>(loop_start) * output_per_input, static_cast<std::size_t>(loop_end) * output_per_input},
+		});
+		if (Mix_RegisterEffect(channel, mixdigi_loop_effect_callback, mixdigi_loop_effect_done, effect.get()))
+			effect.release();
+	}
 	Mix_SetPanning(channel, 255-mix_pan, mix_pan);
 	Mix_SetDistance(channel, UINT8_MAX - fix2byte(volume));
+	if (Mix_PlayChannel(channel, &chunk, mix_loop) == -1) {
+		Mix_UnregisterAllEffects(channel);
+		return sound_channel::None;
+	}
 	channels.set(c);
 	return c;
 }
