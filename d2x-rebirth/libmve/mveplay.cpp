@@ -35,6 +35,7 @@
 #include "config.h"
 #include "mvelib.h"
 #include "mve_audio.h"
+#include "d_sdl_audio.h"
 #include "byteutil.h"
 #include "decoders.h"
 #include "libmve.h"
@@ -230,10 +231,31 @@ struct MVE_audio_clamp
 
 static void mve_audio_callback(void *userdata, unsigned char *stream, int len);
 
+/* Keeps the audio callback out of the buffer queue.  SDL 1.2 runs the callback
+ * with the audio device locked.
+ */
+struct mve_audio_queue_lock
+{
+#if SDL_MAJOR_VERSION == 1
+	const RAII_SDL_LockAudio lock;
+	explicit mve_audio_queue_lock(MVESTREAM &)
+	{
+	}
+#else
+	const std::lock_guard<std::mutex> lock;
+	explicit mve_audio_queue_lock(MVESTREAM &stream) :
+		lock{stream.mve_audio_mutex}
+	{
+	}
+#endif
+};
+
 static void mve_audio_callback(void *const vstream, unsigned char *stream, int len)
 {
 	auto &mvestream = *reinterpret_cast<MVESTREAM *>(vstream);
+#if SDL_MAJOR_VERSION == 2
 	const std::lock_guard lock{mvestream.mve_audio_mutex};
+#endif
 #ifdef DXX_REPORT_TOTAL_LENGTH
 	int total{0};
 #endif
@@ -295,7 +317,7 @@ static void mve_audio_callback(void *const vstream, unsigned char *stream, int l
 
 bool MVESTREAM::queue_mve_audio_buffer(::dcx::unique_span<int16_t> &&buffer)
 {
-	const std::lock_guard lock{mve_audio_mutex};
+	const mve_audio_queue_lock lock{*this};
 	auto next = mve_audio_buftail + 1;
 	if (std::cmp_equal(next, mve_audio_buffers.size()))
 		next = 0;
@@ -427,7 +449,7 @@ MVESTREAM::handle_result MVESTREAM::handle_mve_segment_startstopaudio()
 	{
 		bool have_queued_audio;
 		{
-			const std::lock_guard lock{mve_audio_mutex};
+			const mve_audio_queue_lock lock{*this};
 			have_queued_audio = mve_audio_bufhead != mve_audio_buftail;
 		}
 		if (have_queued_audio)
@@ -748,7 +770,7 @@ void MVE_rmEndMovie(std::unique_ptr<MVESTREAM> stream)
 		{
 			Mix_SetPostMix(nullptr, nullptr);
 			/* Wait for any callback that began before it was unregistered. */
-			const std::lock_guard lock{stream->mve_audio_mutex};
+			const mve_audio_queue_lock lock{*stream};
 		}
 #endif
 	}

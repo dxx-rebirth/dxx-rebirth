@@ -146,7 +146,9 @@ struct MVESTREAM
 	int mve_audio_bufhead{};
 	int mve_audio_buftail{};
 	int mve_audio_curbuf_curpos{};
+#if SDL_MAJOR_VERSION == 2
 	std::mutex mve_audio_mutex;
+#endif
 	unsigned char *vBackBuf1{};
 	unsigned char *vBackBuf2{};
 	std::array<::dcx::unique_span<int16_t>, 64> mve_audio_buffers;
