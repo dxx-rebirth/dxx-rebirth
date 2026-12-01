@@ -30,10 +30,8 @@
 #include "physfsrwops.h"
 
 #if SDL_MIXER_MAJOR_VERSION == 1
-/* SDL_mixer-1 is inconsistent in its memory management.  On success, it takes
- * ownership.  On failure, it may free the resource immediately or may leave it
- * allocated, with no indication which was done.  Therefore, for simplicity,
- * always manage the object in Rebirth code.
+/* SDL_mixer-1 loaders are inconsistent about RWops ownership.  Manage it in
+ * Rebirth by default; the successful SMPEG case is handled below.
  */
 #define DXX_USE_SDL_RWOPS_MANAGEMENT	0
 #else
@@ -137,6 +135,16 @@ uintptr_t current_music_t::reset(RWops_ptr rw)
 	 */
 	rw.release();
 #else
+#if SDL_MIXER_MAJOR_VERSION == 1
+	/* SDL_mixer 1's SMPEG backend takes ownership of the RWops even when
+	 * `freesrc` is false.  `MUS_MP3` identifies that backend, whereas the
+	 * alternative libmad backend reports `MUS_MP3_MAD` and honors `freesrc`.
+	 */
+	if (music && Mix_GetMusicType(music) == MUS_MP3) {
+		rw.release();
+		RWops_ptr::reset();
+	} else
+#endif
 	if (music)
 	{
 		/* The `SDL_RWops` remains owned by Rebirth, but must remain alive
