@@ -601,8 +601,14 @@ struct A_%(N)s
 		Cxx20RequiredFeature('std::make_unique_for_overwrite', '''
 #include <memory>
 ''', '''
-	std::make_unique_for_overwrite<int>();
-	std::make_unique_for_overwrite<int[]>(1);
+	{
+		auto p{std::make_unique_for_overwrite<int>()};
+		(void)p;
+	}
+	{
+		auto p{std::make_unique_for_overwrite<int[]>(1)};
+		(void)p;
+	}
 '''),
 		Cxx20RequiredFeature('requires clause', '''
 template <typename T>
@@ -754,8 +760,14 @@ int a_%(N)s = U_%(N)s + 1;
 		Cxx14RequiredFeature('std::make_unique', '''
 #include <memory>
 ''', '''
-	std::make_unique<int>(0);
-	std::make_unique<int[]>(1);
+	{
+		auto p{std::make_unique<int>(0)};
+		(void)p;
+	}
+	{
+		auto p{std::make_unique<int[]>(1)};
+		(void)p;
+	}
 '''),
 		Cxx11RequiredFeature('std::addressof', '''
 #include <memory>
