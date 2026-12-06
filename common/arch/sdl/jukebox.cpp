@@ -273,7 +273,7 @@ void jukebox_load()
 		num_songs = count;
 	}
 
-	if (num_songs && std::in_range<int>(num_songs))
+	if (num_songs)
 	{
 		con_printf(CON_DEBUG,"Jukebox: %" DXX_PRI_size_type " music file(s) found in %s", num_songs, cfgpath.data());
 		if (CGameCfg.CMLevelMusicTrack.count != num_songs || CGameCfg.CMLevelMusicTrack.current >= num_songs)
