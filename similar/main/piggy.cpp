@@ -1826,6 +1826,8 @@ void load_bitmap_replacements(const std::span<const char, FILENAME_LEN> level_na
 		n_bitmaps = PHYSFSX_readInt(ifile);
 
 		const auto indices = std::make_unique<uint16_t[]>(n_bitmaps);
+		const auto offset_storage{std::make_unique_for_overwrite<std::array<int, GameBitmaps.size()>>()};
+		auto &offsets{*offset_storage.get()};
 		range_for (auto &i, unchecked_partial_range(indices.get(), n_bitmaps))
 			i = PHYSFSX_readSLE16(ifile);
 
@@ -1846,7 +1848,7 @@ void load_bitmap_replacements(const std::span<const char, FILENAME_LEN> level_na
 #if !DXX_USE_OGL
 			bm->avg_color = bmh.avg_color;
 #endif
-			bm->bm_data = reinterpret_cast<uint8_t *>(static_cast<uintptr_t>(bmh.offset));
+			offsets[i] = bmh.offset;
 
 			gr_set_bitmap_flags(*bm, bmh.flags & BM_FLAGS_TO_COPY);
 			GameBitmapOffset[bi] = pig_bitmap_offset::None; // don't try to read bitmap from current pigfile
@@ -1858,7 +1860,7 @@ void load_bitmap_replacements(const std::span<const char, FILENAME_LEN> level_na
 		{
 			const bitmap_index bi{i};
 			grs_bitmap *const bm = &GameBitmaps[bi];
-			gr_set_bitmap_data(*bm, &Bitmap_replacement_data[reinterpret_cast<uintptr_t>(bm->bm_data)]);
+			gr_set_bitmap_data(*bm, &Bitmap_replacement_data[offsets[i]]);
 		}
 		last_palette_loaded_pig[0]= 0;  //force pig re-load
 		texmerge_flush();       //for re-merging with new textures
