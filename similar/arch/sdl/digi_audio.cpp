@@ -98,7 +98,7 @@ struct sound_slot {
 	sound_pan pan;       // 0 = far left, 1 = far right
 	fix volume;    // 0 = nothing, 1 = fully on
 	//changed on 980905 by adb from char * to unsigned char *
-	std::span<const uint8_t> samples;
+	const uint8_t *samples;
 	sound_object *soundobj;   // Which soundobject is on this channel
 	//end changes by adb
 	sound_loop_state loop;
@@ -147,7 +147,7 @@ static void audio_mixcallback(void *, Uint8 *stream, int len)
 	range_for (auto &sl, SoundSlots)
 	{
 		if (sl.playing) {
-			auto sldata = std::next(sl.samples.begin(), sl.loop.position);
+			auto sldata = std::next(sl.samples, sl.loop.position);
 			Uint8 *sp = stream, s;
 			signed char v;
 			fix vl, vr;
@@ -169,7 +169,7 @@ static void audio_mixcallback(void *, Uint8 *stream, int len)
 						break;
 					}
 					sl.loop.position = sl.loop.begin;
-					sldata = std::next(sl.samples.begin(), sl.loop.position);
+					sldata = std::next(sl.samples, sl.loop.position);
 				}
 				v = *(sldata++) - 0x80;
 				++sl.loop.position;
@@ -283,13 +283,14 @@ sound_channel digi_audio_start_sound(sound_effect soundnum, fix volume, sound_pa
 	verify_sound_channel_free(next_channel);
 #endif
 
+	const auto samples{GameSounds[soundnum].span()};
 	SoundSlots[next_channel].soundno = soundnum;
-	SoundSlots[next_channel].samples = GameSounds[soundnum].span();
+	SoundSlots[next_channel].samples = samples.data();
 	SoundSlots[next_channel].volume = fixmul(digi_volume, volume);
 	SoundSlots[next_channel].pan = pan;
 	SoundSlots[next_channel].loop = looping
-		? make_sound_loop_state(SoundSlots[next_channel].samples.size(), loop_start, loop_end)
-		: make_sound_loop_state(SoundSlots[next_channel].samples.size(), -1, -1);
+		? make_sound_loop_state(samples.size(), loop_start, loop_end)
+		: make_sound_loop_state(samples.size(), -1, -1);
 	SoundSlots[next_channel].looped = looping;
 	SoundSlots[next_channel].playing = 1;
 	SoundSlots[next_channel].soundobj = soundobj;
