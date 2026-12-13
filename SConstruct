@@ -2189,7 +2189,7 @@ char*a(char*)dxx_compiler_attribute_format_arg(1);
 help:assume compiler supports __attribute__((format(printf)))
 """
 		macro_name = 'dxx_compiler_attribute_format_printf(A,B)'
-		macro_value = '__attribute__((format(printf,A,B)))'
+		macro_value = '__attribute__((format(gnu_printf,A,B)))'
 		self._check_macro(context,macro_name=macro_name,macro_value=macro_value,test="""
 int a(char*,...)dxx_compiler_attribute_format_printf(1,2);
 int b(char*)dxx_compiler_attribute_format_printf(1,0);
