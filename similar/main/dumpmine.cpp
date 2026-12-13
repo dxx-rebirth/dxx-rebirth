@@ -169,7 +169,7 @@ static void err_printf(PHYSFS_File *my_file, const char * format, ... )
 	char		message[256];
 
 	va_start(args, format );
-	const std::size_t len = std::max(vsnprintf(message, sizeof(message), format, args), 0);
+	const std::size_t len = std::max(std::vsnprintf(message, sizeof(message), format, args), 0);
 	va_end(args);
 	err_puts(my_file, {message, len});
 }
@@ -189,7 +189,7 @@ static void warning_printf(PHYSFS_File *my_file, const char * format, ... )
 	char		message[256];
 
 	va_start(args, format );
-	const std::size_t written = std::max(vsnprintf(message, sizeof(message), format, args), 0);
+	const std::size_t written = std::max(std::vsnprintf(message, sizeof(message), format, args), 0);
 	va_end(args);
 	warning_puts(my_file, {message, written});
 }

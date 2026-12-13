@@ -169,7 +169,7 @@ void (editor_status_fmt)( const char *format, ... )
 	va_list ap;
 
 	va_start(ap, format);
-	vsnprintf(status_line.data(), status_line.size(), format, ap);
+	std::vsnprintf(status_line.data(), status_line.size(), format, ap);
 	va_end(ap);
 
 	Editor_status_last_time = Editor_time_of_day;

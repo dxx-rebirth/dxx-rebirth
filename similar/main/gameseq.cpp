@@ -1422,7 +1422,7 @@ static void do_screen_message_fmt(const char *fmt, ...)
 	va_list arglist;
 	char msg[1024];
 	va_start(arglist, fmt);
-	vsnprintf(msg, sizeof(msg), fmt, arglist);
+	std::vsnprintf(msg, sizeof(msg), fmt, arglist);
 	va_end(arglist);
 	do_screen_message(msg);
 }

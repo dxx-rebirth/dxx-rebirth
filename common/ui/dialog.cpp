@@ -407,7 +407,7 @@ void (ui_dprintf_at)( UI_DIALOG * dlg, short x, short y, const char * format, ..
 	va_list args;
 
 	va_start(args, format );
-	vsnprintf(buffer,sizeof(buffer),format,args);
+	std::vsnprintf(buffer, sizeof(buffer), format, args);
 	va_end(args);
 
 	ui_dputs_at(dlg, x, y, buffer);

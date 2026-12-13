@@ -615,7 +615,7 @@ dxx_compiler_attribute_format_printf(1, 0)
 static void buddy_message_force_va(const char *const fmt, va_list vl)
 {
 	char buf[128];
-	vsnprintf(buf, sizeof(buf), fmt, vl);
+	std::vsnprintf(buf, sizeof(buf), fmt, vl);
 	buddy_message_force_str(buf);
 }
 
@@ -672,7 +672,7 @@ static void thief_message(const char * format, ... )
 	va_list	args;
 
 	va_start(args, format );
-	vsnprintf(new_format, sizeof(new_format), format, args);
+	std::vsnprintf(new_format, sizeof(new_format), format, args);
 	va_end(args);
 	thief_message_str(new_format);
 }

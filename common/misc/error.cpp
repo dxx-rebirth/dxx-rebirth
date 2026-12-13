@@ -98,7 +98,7 @@ static void graceful_print_exit_message(const std::span<const char> exit_message
 void (Error_puts)(const char *filename, const unsigned line, const char *func, const char *str)
 {
 	char exit_message[MAX_MSG_LEN]; // don't put the new line in for dialog output
-	const auto len = snprintf(exit_message, sizeof(exit_message), "%s:%u: %s: error: %s", filename, line, func, str);
+	const auto len{std::snprintf(exit_message, sizeof(exit_message), "%s:%u: %s: error: %s", filename, line, func, str)};
 	abort_print_exit_message({exit_message, len > 0 ? static_cast<std::size_t>(len) : 0});
 }
 
@@ -113,9 +113,9 @@ void (Error)(const char *filename, const unsigned line, const char *func, const 
 	char exit_message[MAX_MSG_LEN]; // don't put the new line in for dialog output
 	va_list arglist;
 
-	const std::size_t leader = std::max(snprintf(exit_message, sizeof(exit_message), "%s:%u: %s: error: ", filename, line, func), 0);
+	const std::size_t leader = std::max(std::snprintf(exit_message, sizeof(exit_message), "%s:%u: %s: error: ", filename, line, func), 0);
 	va_start(arglist,fmt);
-	const std::size_t len = std::max(vsnprintf(exit_message + leader, sizeof(exit_message) - leader, fmt, arglist), 0);
+	const std::size_t len = std::max(std::vsnprintf(exit_message + leader, sizeof(exit_message) - leader, fmt, arglist), 0);
 	va_end(arglist);
 	abort_print_exit_message({exit_message, leader + len});
 }
@@ -125,7 +125,7 @@ void (UserError)(const char *fmt,...)
 	char exit_message[MAX_MSG_LEN]; // don't put the new line in for dialog output
 	va_list arglist;
 	va_start(arglist,fmt);
-	const std::size_t len = std::max(vsnprintf(exit_message, sizeof(exit_message), fmt, arglist), 0);
+	const std::size_t len = std::max(std::vsnprintf(exit_message, sizeof(exit_message), fmt, arglist), 0);
 	va_end(arglist);
 	graceful_print_exit_message({exit_message, len});
 }
@@ -138,7 +138,7 @@ void Warning_puts(const char *str)
 		return;
 #endif
 	std::array<char, MAX_MSG_LEN> warn_message;
-	const auto written = snprintf(std::data(warn_message), std::size(warn_message), "Warning: %s", str);
+	const auto written{std::snprintf(warn_message.data(), warn_message.size(), "Warning: %s", str)};
 	(*warn)(std::span<const char>(warn_message.data(), written));
 }
 
@@ -157,7 +157,7 @@ void (Warning)(const char *fmt,...)
 	strcpy(warn_message.data(), "Warning: ");
 
 	va_start(arglist,fmt);
-	const auto written = vsnprintf(std::next(warn_message.begin(), 9), std::size(warn_message) - 9, fmt, arglist);
+	const auto written{std::vsnprintf(std::next(warn_message.begin(), 9), warn_message.size() - 9, fmt, arglist)};
 	va_end(arglist);
 
 	(*warn)(std::span<const char>(warn_message.data(), written + 9));

@@ -134,7 +134,7 @@ int HUD_init_message_va(int class_flag, const char * format, va_list args)
 		return 0;
 
 	std::array<char, HUD_MESSAGE_LENGTH> message;
-	const auto written = std::max(vsnprintf(std::data(message), std::size(message), format, args), 0);
+	const auto written{std::max(std::vsnprintf(message.data(), message.size(), format, args), 0)};
 	int r = HUD_init_message_literal_worth_showing(class_flag, std::data(message));
 	if (r)
 		con_puts(CON_HUD, std::span<char>(std::data(message), written));

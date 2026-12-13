@@ -316,7 +316,7 @@ static inline PHYSFS_sint64 PHYSFSX_printf(PHYSFS_File *file, const char *format
 	va_list args;
 
 	va_start(args, format);
-	const auto required = vsnprintf(buffer, sizeof(buffer), format, args);
+	const auto required{std::vsnprintf(buffer, sizeof(buffer), format, args)};
 	va_end(args);
 
 	constexpr int capacity = sizeof(buffer) - 1;

@@ -147,7 +147,7 @@ void cvar_set_cvarf(cvar_t *cvar, const char *fmt, ...)
 	int n;
 	
 	va_start (arglist, fmt);
-	n = vsnprintf(buf, sizeof(buf), fmt, arglist);
+	n = std::vsnprintf(buf, sizeof(buf), fmt, arglist);
 	va_end (arglist);
 	
 	if (n < 0 || n > CVAR_MAX_LENGTH) {

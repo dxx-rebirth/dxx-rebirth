@@ -1685,7 +1685,7 @@ int nm_messagebox(const menu_title title, const nm_messagebox_tie &tie, const ch
 	va_list args;
 	char nm_text[MESSAGEBOX_TEXT_SIZE];
 	va_start(args, format);
-	vsnprintf(nm_text,sizeof(nm_text),format,args);
+	std::vsnprintf(nm_text, sizeof(nm_text), format, args);
 	va_end(args);
 	return nm_messagebox_str(title, tie, menu_subtitle{nm_text});
 }

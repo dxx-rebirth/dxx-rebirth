@@ -863,7 +863,7 @@ void (gr_printt)(grs_canvas &canvas, const grs_font &cv_font, const int x, const
 	va_list args;
 
 	va_start(args, format );
-	vsnprintf(buffer, sizeof(buffer), format, args);
+	std::vsnprintf(buffer, sizeof(buffer), format, args);
 	va_end(args);
 	F(canvas, cv_font, x, y, buffer);
 }

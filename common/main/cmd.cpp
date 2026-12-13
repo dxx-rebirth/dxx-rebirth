@@ -282,7 +282,7 @@ void cmd_enqueuef(int insert, const char *fmt, ...)
 	char buf[CMD_MAX_LENGTH];
 	
 	va_start (arglist, fmt);
-	vsnprintf(buf, sizeof(buf), fmt, arglist);
+	std::vsnprintf(buf, sizeof(buf), fmt, arglist);
 	va_end (arglist);
 	
 	cmd_enqueue(insert, buf);
