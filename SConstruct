@@ -2457,15 +2457,11 @@ help:always wipe certain freed memory
 	@_custom_test
 	def _check_size_type_format_modifier(self,context,_text_format='''
 #include <cstddef>
+#include <cstdio>
 #define DXX_PRI_size_type {}
-dxx_compiler_attribute_format_printf(1, 2)
-void f(const char *, ...);
-void f(const char *, ...)
-{{
-}}
 '''.format,_main='''
 	std::size_t s = 0;
-	f("%" DXX_PRI_size_type, s);
+	std::printf("%" DXX_PRI_size_type, s);
 '''):
 		'''
 The test must declare a custom function to call with this format string.
