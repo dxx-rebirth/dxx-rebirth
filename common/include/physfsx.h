@@ -167,27 +167,7 @@ static inline int PHYSFSX_fgetc(PHYSFS_File *const fp)
 	return c;
 }
 
-static inline int PHYSFSX_fseek(PHYSFS_File *fp, long int offset, int where)
-{
-	int c, goal_position;
-
-	switch(where)
-	{
-	case SEEK_SET:
-		goal_position = offset;
-		break;
-	case SEEK_CUR:
-		goal_position = PHYSFS_tell(fp) + offset;
-		break;
-	case SEEK_END:
-		goal_position = PHYSFS_fileLength(fp) + offset;
-		break;
-	default:
-		return 1;
-	}
-	c = PHYSFS_seek(fp, goal_position);
-	return !c;
-}
+int PHYSFSX_fseek(PHYSFS_File *fp, PHYSFS_sint64 offset, int where);
 
 template <std::size_t N>
 struct PHYSFSX_gets_line_t :
