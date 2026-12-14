@@ -389,21 +389,18 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 	}
 
 	const auto length = PHYSFS_fileLength(infile);
-	if (length < 0)
-	{
+	if (length < 0) {
 		con_printf(CON_NORMAL, "Failed to determine the length of \"" DXX_DESCENT_CFG_NAME "\": %s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
 		return;
 	}
 	if (std::cmp_greater_equal(length, std::numeric_limits<std::size_t>::max()) ||
-		std::cmp_greater_equal(length, std::numeric_limits<std::ptrdiff_t>::max()))
-	{
+	    std::cmp_greater_equal(length, std::numeric_limits<std::ptrdiff_t>::max())) {
 		con_puts(CON_NORMAL, "Configuration file \"" DXX_DESCENT_CFG_NAME "\" is too large");
 		return;
 	}
 
 	// Allow for a configuration file consisting of a single line.
-	for (PHYSFSX_gets_line_t<0> line(static_cast<std::size_t>(length) + 1); const auto rc{PHYSFSX_fgets(line, infile)};)
-	{
+	for (PHYSFSX_gets_line_t<0> line(static_cast<std::size_t>(length) + 1); const auto rc{PHYSFSX_fgets(line, infile)};) {
 		const auto eol{rc.end()};
 		const auto lb{rc.begin()};
 		const auto eq{std::ranges::find(lb, eol, '=')};
