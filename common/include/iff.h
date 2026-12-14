@@ -84,9 +84,6 @@ iff_read_result iff_read_animbrush(const char *ifilename);
 extern ubyte iff_transparent_color;
 extern ubyte iff_has_transparency;	// 0=no transparency, 1=iff_transparent_color is valid
 
-int iff_write_bitmap(const char *ofilename,grs_bitmap *bm,palette_array_t *palette);
-	//writes an IFF file from a grs_bitmap structure. writes palette if not null
-	//returns error codes - see IFF.H.
 
 //function to return pointer to error message
 [[nodiscard]]
