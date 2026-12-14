@@ -80,8 +80,7 @@ int DecodeKeyText( const char * text )
 	if (strstr(text, "{Shift}") )
 		code |= KEY_SHIFTED;
 
-	range_for (const int i, xrange(256u))
-	{
+	range_for (const int i, xrange(0, 256)) {
 		if ( strlen(KeyDesc[i])>0 && strstr(text, KeyDesc[i]) )
 		{
 			code |= i;

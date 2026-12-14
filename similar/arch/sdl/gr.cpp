@@ -229,8 +229,7 @@ void gr_palette_step_up( int r, int g, int b )
 		return; // Display is not palettised
 
 	std::array<SDL_Color, 256> colors{};
-	range_for (const int i, xrange(256u))
-	{
+	range_for (const int i, xrange(0, 256)) {
 		const auto ir = static_cast<int>(p[i].r) + r + gr_palette_gamma;
 		colors[i].r = std::clamp(ir, 0, 63) * 4;
 		const auto ig = static_cast<int>(p[i].g) + g + gr_palette_gamma;
@@ -259,7 +258,7 @@ void gr_palette_load( palette_array_t &pal )
 	if (palette == NULL)
 		return; // Display is not palettised
 
-	range_for (const int i, xrange(64u))
+	range_for (const int i, xrange(0, 64))
 		gamma[i] = static_cast<int>((pow((14.0 / 32.0), 1.0) * i) + 0.5);
 
 	std::array<SDL_Color, 256> colors{};

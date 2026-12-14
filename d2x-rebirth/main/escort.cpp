@@ -1914,8 +1914,7 @@ static int attempt_to_steal_item_3(object &thief, object &player_num)
 			return r;
 
 	//	Makes it more likely to steal primary than secondary.
-	range_for (const int i, xrange(2u))
-	{
+	range_for (const int i, xrange(0, 2)) {
 		(void)i;
 		if (auto r = maybe_steal_primary_weapon(player_num, Primary_weapon))
 			return r;
