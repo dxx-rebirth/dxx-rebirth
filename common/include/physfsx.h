@@ -242,8 +242,6 @@ struct PHYSFSX_gets_line_t<0>
 		m_length{n}
 	{
 	}
-	char *line() { return m_line.get(); }
-	const char *line() const { return m_line.get(); }
 	std::span<char> next()
 	{
 #if DXX_HAVE_POISON
@@ -252,11 +250,6 @@ struct PHYSFSX_gets_line_t<0>
 #endif
 		return std::span<char>(m_line.get(), m_length);
 	}
-	std::size_t size() const { return m_length; }
-	operator const char *() const { return m_line.get(); }
-	const char *begin() const { return *this; }
-	const char *end() const { return std::next(begin(), m_length); }
-	operator const void *() const = delete;
 #undef DXX_ALLOCATE_PHYSFS_LINE
 };
 

@@ -43,10 +43,11 @@ std::pair<RAIINamedPHYSFS_File, PHYSFS_ErrorCode> PHYSFSX_openReadBuffered_inter
 		[[unlikely]];
 		return {RAIINamedPHYSFS_File{nullptr, reported_filename}, PHYSFS_getLastErrorCode()};
 	}
-	PHYSFS_uint64 bufSize;
-	bufSize = PHYSFS_fileLength(fp);
-	while (!PHYSFS_setBuffer(fp, bufSize) && bufSize)
-		bufSize /= 2;	// even if the error isn't memory full, for a 20MB file it'll only do this 8 times
+	if (const auto length = PHYSFS_fileLength(fp); length >= 0) {
+		auto buffer_size = static_cast<PHYSFS_uint64>(length);
+		while (!PHYSFS_setBuffer(fp, buffer_size) && buffer_size)
+			buffer_size /= 2;
+	}
 	return {RAIINamedPHYSFS_File{std::move(fp), reported_filename}, PHYSFS_ERR_OK};
 }
 
