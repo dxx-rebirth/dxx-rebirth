@@ -56,8 +56,7 @@ std::pair<RAIINamedPHYSFS_File, PHYSFS_ErrorCode> PHYSFSX_openReadBuffered_inter
 int PHYSFSX_fseek(PHYSFS_File *const fp, const PHYSFS_sint64 offset, const int where)
 {
 	PHYSFS_sint64 base;
-	switch (where)
-	{
+	switch (where) {
 		case SEEK_SET:
 			base = 0;
 			break;
@@ -118,8 +117,7 @@ PHYSFSX_fgets_t::result PHYSFSX_fgets_t::get(const std::span<char> buf, PHYSFS_F
 		}
 		else
 			continue;
-		if (PHYSFSX_fseek(fp, (p - e) + 1, SEEK_CUR))
-		{
+		if (PHYSFSX_fseek(fp, (p - e) + 1, SEEK_CUR)) {
 			DXX_POISON_MEMORY(buf, 0xcc);
 			return {};
 		}
