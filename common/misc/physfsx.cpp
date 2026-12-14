@@ -5,6 +5,7 @@
  * terms and a link to the Git history.
  */
 
+#include <limits>
 #include "dxxsconf.h"
 #include "args.h"
 #include "compiler-poison.h"
@@ -52,6 +53,28 @@ std::pair<RAIINamedPHYSFS_File, PHYSFS_ErrorCode> PHYSFSX_openReadBuffered_inter
 
 }
 
+int PHYSFSX_fseek(PHYSFS_File *const fp, const PHYSFS_sint64 offset, const int where)
+{
+	PHYSFS_sint64 base;
+	switch (where)
+	{
+		case SEEK_SET:
+			base = 0;
+			break;
+		case SEEK_CUR:
+			base = PHYSFS_tell(fp);
+			break;
+		case SEEK_END:
+			base = PHYSFS_fileLength(fp);
+			break;
+		default:
+			return 1;
+	}
+	if (base < 0 || offset < -base || offset > std::numeric_limits<PHYSFS_sint64>::max() - base)
+		return 1;
+	return !PHYSFS_seek(fp, static_cast<PHYSFS_uint64>(base + offset));
+}
+
 PHYSFSX_fgets_t::result PHYSFSX_fgets_t::get(const std::span<char> buf, PHYSFS_File *const fp)
 {
 	/* Tell PHYSFS not to use the last byte of the buffer, so that this
@@ -95,7 +118,11 @@ PHYSFSX_fgets_t::result PHYSFSX_fgets_t::get(const std::span<char> buf, PHYSFS_F
 		}
 		else
 			continue;
-		PHYSFS_seek(fp, PHYSFS_tell(fp) + p - e + 1);
+		if (PHYSFSX_fseek(fp, (p - e) + 1, SEEK_CUR))
+		{
+			DXX_POISON_MEMORY(buf, 0xcc);
+			return {};
+		}
 		break;
 	}
 	*p = 0;
