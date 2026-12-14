@@ -517,7 +517,6 @@
 		14F8AA821A2D6320003AA93A /* mvelib.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = mvelib.cpp; sourceTree = "<group>"; };
 		14F8AA831A2D6320003AA93A /* mvelib.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = mvelib.h; sourceTree = "<group>"; };
 		14F8AA841A2D6320003AA93A /* mveplay.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = mveplay.cpp; sourceTree = "<group>"; };
-		14F8AA851A2D6320003AA93A /* mveplayer.1 */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.man; path = mveplayer.1; sourceTree = "<group>"; };
 		14F8AA871A2D6320003AA93A /* bmread.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = bmread.cpp; sourceTree = "<group>"; };
 		14F8AA881A2D6320003AA93A /* descent.cfg */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = descent.cfg; sourceTree = "<group>"; };
 		14F8AA891A2D6320003AA93A /* escort.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = escort.cpp; sourceTree = "<group>"; };
@@ -526,7 +525,6 @@
 		14F8AA8C1A2D6320003AA93A /* movie.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = movie.cpp; sourceTree = "<group>"; };
 		14F8AA8D1A2D6320003AA93A /* movie.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = movie.h; sourceTree = "<group>"; };
 		14F8AA8F1A2D6320003AA93A /* physfsrwops.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = physfsrwops.cpp; sourceTree = "<group>"; };
-		14F8AA911A2D6320003AA93A /* MVEPlayer-Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "MVEPlayer-Info.plist"; sourceTree = "<group>"; };
 		14F8AA921A2D6320003AA93A /* README.RPi */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = README.RPi; sourceTree = "<group>"; };
 		14F8AA931A2D6320003AA93A /* README.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = README.txt; sourceTree = "<group>"; };
 		14F8AA941A2D6320003AA93A /* RELEASE-NOTES.txt */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text; path = "RELEASE-NOTES.txt"; sourceTree = "<group>"; };
@@ -1359,7 +1357,6 @@
 				14F8AA821A2D6320003AA93A /* mvelib.cpp */,
 				14F8AA831A2D6320003AA93A /* mvelib.h */,
 				14F8AA841A2D6320003AA93A /* mveplay.cpp */,
-				14F8AA851A2D6320003AA93A /* mveplayer.1 */,
 			);
 			path = libmve;
 			sourceTree = "<group>";
@@ -1425,7 +1422,6 @@
 				14F8AA861A2D6320003AA93A /* libmve */,
 				14F8AA8E1A2D6320003AA93A /* main */,
 				14F8AA901A2D6320003AA93A /* misc */,
-				14F8AA911A2D6320003AA93A /* MVEPlayer-Info.plist */,
 				14F8AA921A2D6320003AA93A /* README.RPi */,
 				14F8AA931A2D6320003AA93A /* README.txt */,
 				14F8AA941A2D6320003AA93A /* RELEASE-NOTES.txt */,
