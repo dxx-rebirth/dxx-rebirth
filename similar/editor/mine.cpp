@@ -421,9 +421,9 @@ static int save_mine_data(PHYSFS_File * SaveFile)
 	else									  
 		mine_editor.Markedsegp       =   -1;
 	mine_editor.Markedside          =   underlying_value(Markedside);
-	range_for (const int i, xrange(10u))
+	range_for (const int i, xrange(0, 10))
 		mine_editor.Groupsegp[i]	  =	vmsegptridx(Groupsegp[i]);
-	range_for (const int i, xrange(10u))
+	range_for (const int i, xrange(0, 10))
 		mine_editor.Groupside[i] = underlying_value(Groupside[i]);
 
 	if (editor_offset != PHYSFS_tell(SaveFile))
