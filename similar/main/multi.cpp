@@ -6543,10 +6543,10 @@ void show_netgame_info(const netgame_info &netgame)
 			array_snprintf(lines[reactor_life], "Reactor Life\t  %i %s", netgame.control_invul_time / F1_0 / 60, TXT_MINUTES_ABBREV);
 			array_snprintf(lines[max_time], "Max Time\t  %i %s", netgame.PlayTimeAllowed.count() / (F1_0 * 60), TXT_MINUTES_ABBREV);
 			array_snprintf(lines[kill_goal], "Kill Goal\t  %i", netgame.KillGoal * 5);
-			array_snprintf(lines[duplicate_primaries], "Primaries\t  %i", static_cast<int>(netgame.DuplicatePowerups.get_primary_count()));
-			array_snprintf(lines[duplicate_secondaries], "Secondaries\t  %i", static_cast<int>(netgame.DuplicatePowerups.get_secondary_count()));
+			array_snprintf(lines[duplicate_primaries], "Primaries\t  %i", netgame.DuplicatePowerups.get_primary_count());
+			array_snprintf(lines[duplicate_secondaries], "Secondaries\t  %i", netgame.DuplicatePowerups.get_secondary_count());
 #if DXX_BUILD_DESCENT == 2
-			array_snprintf(lines[duplicate_accessories], "Accessories\t  %i", static_cast<int>(netgame.DuplicatePowerups.get_accessory_count()));
+			array_snprintf(lines[duplicate_accessories], "Accessories\t  %i", netgame.DuplicatePowerups.get_accessory_count());
 #endif
 			array_snprintf(lines[spawn_count], "Use * Furthest Spawn Sites\t  %i", netgame.SecludedSpawns+1);
 			array_snprintf(lines[spawn_invulnerable_time], "Invulnerable Time\t  %1.1f sec", static_cast<float>(netgame.InvulAppear) / 2);
