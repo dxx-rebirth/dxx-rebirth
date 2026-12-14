@@ -341,27 +341,31 @@ private:
 	typedef uint16_t count_type;
 #endif
 	count_type count;
-	template <uint_fast32_t shift, uint_fast32_t width>
-	uint_fast32_t get_sub_field() const
+	template <unsigned shift, unsigned width>
+	uint8_t get_sub_field() const
 	{
 		static_assert(shift + width <= sizeof(count) << 3, "shift+width too big");
-		constexpr auto low_mask = (1 << width) - 1;
-		return (count >> shift) & low_mask;
+		return static_cast<uint8_t>((count >> shift) & field_max<width>);
 	}
 public:
-	template <uint_fast32_t shift, uint_fast32_t width>
-	void set_sub_field(uint_fast32_t value)
+	template <unsigned width>
+	static constexpr int field_max = (1 << width) - 1;
+
+	template <unsigned shift, unsigned width>
+	void set_sub_field(const int value)
 	{
-		constexpr auto low_mask = (1 << width) - 1;
-		constexpr auto shifted_mask = low_mask << shift;
-		count = (count & ~shifted_mask) | (value << shift);
+		static_assert(shift + width <= sizeof(count) << 3, "shift+width too big");
+		if (value < 0 || value > field_max<width>)
+			return;
+		constexpr auto shifted_mask = field_max<width> << shift;
+		count = static_cast<count_type>((count & ~shifted_mask) | (value << shift));
 	}
 #define DEFINE_ACCESSOR(N)	\
-	uint_fast32_t get_##N##_count() const	\
+	uint8_t get_##N##_count() const	\
 	{	\
 		return get_sub_field<N##_shift, N##_width>();	\
 	}	\
-	void set_##N##_count(uint_fast32_t value)	\
+	void set_##N##_count(int value)	\
 	{	\
 		set_sub_field<N##_shift, N##_width>(value);	\
 	}

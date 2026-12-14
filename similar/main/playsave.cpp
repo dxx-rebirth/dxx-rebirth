@@ -1684,13 +1684,11 @@ static int get_lifetime_checksum (int a,int b)
 }
 #endif
 
-template <uint_fast32_t shift, uint_fast32_t width>
+template <unsigned shift, unsigned width>
 static void convert_duplicate_powerup_integer(packed_netduplicate_items &d, auto &&value)
 {
-	if (const auto r{convert_integer<unsigned>(std::move(value))}; !r)
-		return;
-	else if (const auto i = *r; !(i & ~((1 << width) - 1)))
-		d.set_sub_field<shift, width>(i);
+	if (const auto r = convert_integer<int>(std::move(value)))
+		d.set_sub_field<shift, width>(*r);
 }
 }
 
@@ -1829,10 +1827,10 @@ void write_netgame_profile(const netgame_info *ng)
 	PHYSFSX_printf(file, GameFlagsStr "=%i\n", underlying_value(ng->game_flag));
 	PHYSFSX_printf(file, AllowedItemsStr "=%i\n", underlying_value(ng->AllowedItems));
 	PHYSFSX_printf(file, SpawnGrantedItemsStr "=%i\n", underlying_value(ng->SpawnGrantedItems.mask));
-	PHYSFSX_printf(file, DuplicatePrimariesStr "=%" PRIuFAST32 "\n", ng->DuplicatePowerups.get_primary_count());
-	PHYSFSX_printf(file, DuplicateSecondariesStr "=%" PRIuFAST32 "\n", ng->DuplicatePowerups.get_secondary_count());
+	PHYSFSX_printf(file, DuplicatePrimariesStr "=%d\n", ng->DuplicatePowerups.get_primary_count());
+	PHYSFSX_printf(file, DuplicateSecondariesStr "=%d\n", ng->DuplicatePowerups.get_secondary_count());
 #if DXX_BUILD_DESCENT == 2
-	PHYSFSX_printf(file, DuplicateAccessoriesStr "=%" PRIuFAST32 "\n", ng->DuplicatePowerups.get_accessory_count());
+	PHYSFSX_printf(file, DuplicateAccessoriesStr "=%d\n", ng->DuplicatePowerups.get_accessory_count());
 	PHYSFSX_printf(file, AllowMarkerViewStr "=%i\n", ng->Allow_marker_view);
 	PHYSFSX_printf(file, AlwaysLightingStr "=%i\n", ng->AlwaysLighting);
 	PHYSFSX_printf(file, ThiefAbsenceFlagStr "=%i\n", ng->ThiefModifierFlags & ThiefModifier::Absent);
