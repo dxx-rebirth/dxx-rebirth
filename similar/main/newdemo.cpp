@@ -379,6 +379,11 @@ static void nd_write_byte(const int8_t b)
 	newdemo_write(&b, 1, 1);
 }
 
+static void nd_write_byte(const std::same_as<uint8_t> auto b)
+{
+	newdemo_write(&b, 1, 1);
+}
+
 static void nd_write_short(short s)
 {
 	newdemo_write(&s, 2, 1);
