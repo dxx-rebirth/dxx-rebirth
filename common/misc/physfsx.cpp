@@ -43,8 +43,7 @@ std::pair<RAIINamedPHYSFS_File, PHYSFS_ErrorCode> PHYSFSX_openReadBuffered_inter
 		[[unlikely]];
 		return {RAIINamedPHYSFS_File{nullptr, reported_filename}, PHYSFS_getLastErrorCode()};
 	}
-	if (const auto length = PHYSFS_fileLength(fp); length >= 0)
-	{
+	if (const auto length = PHYSFS_fileLength(fp); length >= 0) {
 		auto buffer_size = static_cast<PHYSFS_uint64>(length);
 		while (!PHYSFS_setBuffer(fp, buffer_size) && buffer_size)
 			buffer_size /= 2;
