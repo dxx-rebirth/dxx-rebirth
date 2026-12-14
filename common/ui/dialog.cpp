@@ -139,8 +139,7 @@ void ui_close_dialog(UI_DIALOG &dlg)
 void restore_state()
 {
 	_disable();
-	range_for (const int i, xrange(256u))
-	{
+	range_for (const int i, xrange(0, 256)) {
 		keyd_pressed[i] = SavedState[i];
 	}
 	_enable();
