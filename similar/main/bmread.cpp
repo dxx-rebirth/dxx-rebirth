@@ -164,13 +164,12 @@ static short 		tmap_count = 0;
 }
 namespace dsx {
 namespace {
+static unsigned clip_count;
 #if DXX_BUILD_DESCENT == 1
-static unsigned		clip_count;
 static unsigned		clip_num;
 static uint16_t		frames;
 #elif DXX_BUILD_DESCENT == 2
 static char 		*arg;
-static short 		clip_count = 0;
 static short 		clip_num;
 static short 		frames;
 static std::string dest_bm;		//clip number to play when destroyed
@@ -992,7 +991,7 @@ static std::size_t bm_read_eclip(std::size_t texture_count, int skip)
 		e.vc.num_frames = frames;
 		e.vc.frame_time = fl2f(play_time)/frames;
 
-		Assert(clip_count < frames);
+		Assert(std::cmp_less(clip_count, frames));
 		e.vc.frames[clip_count] = bitmap;
 		set_lighting_flag(GameBitmaps[bitmap]);
 
@@ -1171,7 +1170,7 @@ static std::size_t bm_read_wclip(std::size_t texture_count, int skip)
 		wa.play_time = fl2f(play_time);
 		wa.num_frames = frames;
 		//WallAnims[clip_num].frame_time = fl2f(play_time)/frames;
-		Assert(clip_count < frames);
+		Assert(std::cmp_less(clip_count, frames));
 		wa.frames[clip_count++] = static_cast<texture_index>(texture_count);
 		wa.open_sound = wall_open_sound;
 		wa.close_sound = wall_close_sound;
@@ -1210,7 +1209,7 @@ static std::size_t bm_read_wclip(std::size_t texture_count, int skip)
 			set_lighting_flag(GameBitmaps[bm[clip_count]]);
 			wa.frames[clip_count] = static_cast<texture_index>(texture_count);
 			REMOVE_DOTS(arg);
-			snprintf(&TmapInfo[texture_count].filename[0u], TmapInfo[texture_count].filename.size(), "%s#%d", arg, clip_count);
+			snprintf(&TmapInfo[texture_count].filename[0u], TmapInfo[texture_count].filename.size(), "%s#%u", arg, clip_count);
 			Assert(texture_count < MAX_TEXTURES);
 			texture_count++;
 			NumTextures = texture_count;
@@ -1247,7 +1246,7 @@ static void bm_read_vclip(d_vclip_array &Vclip, int skip)
 		vc.light_value = fl2f(vlighting);
 		vc.sound_num = sound_num;
 		set_lighting_flag(GameBitmaps[bi]);
-		Assert(clip_count < frames);
+		Assert(std::cmp_less(clip_count, frames));
 		vc.frames[clip_count++] = bi;
 		if (rod_flag) {
 			rod_flag=0;
