@@ -19,7 +19,6 @@ on:
     branches:
       - master
     paths-ignore:
-      - '.github/**'
       - 'Documentation/**'
       - 'contrib/gentoo/**'
       - 'contrib/rpm/**'
@@ -73,3 +72,46 @@ jobs:
           python -m SCons --version
       - name: Read SConstruct
         run: python -m SCons -Q -h dxx=0
+
+  configure-advisory:
+    name: Configure advisory
+    needs: [linux, macos, windows]
+    if: ${{ !cancelled() && github.workflow == 'Continuous Integration' }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    outputs:
+      comment: ${{ steps.compare.outputs.comment }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Compare configure snapshots
+        id: compare
+        run: python3 .github/scripts/configure_advisory.py
+        env:
+          LINUX: ${{ needs.linux.outputs.configure_changes }}
+          MACOS: ${{ needs.macos.outputs.configure_changes }}
+          WINDOWS: ${{ needs.windows.outputs.configure_changes }}
+
+  configure-comment:
+    name: Post configure advisory on master
+    needs: configure-advisory
+    if: >-
+      github.workflow == 'Continuous Integration' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/master' && needs.configure-advisory.outputs.comment != ''
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - run: |
+          endpoint="repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/comments"
+          existing=$(gh api --paginate "$endpoint?per_page=100" --jq '
+            .[] | select(.user.login == "github-actions[bot]" and
+              (.body | startswith("<!-- dxx-configure-advisory -->"))) | .id')
+          if [ -z "$existing" ]; then
+            printf '%s' "$COMMENT" | gh api --method POST "$endpoint" --input - --jq .html_url
+          fi
+        env:
+          COMMENT: ${{ needs.configure-advisory.outputs.comment }}
+          GH_TOKEN: ${{ github.token }}
