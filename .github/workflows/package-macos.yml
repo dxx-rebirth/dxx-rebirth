@@ -15,6 +15,11 @@ on:
         type: boolean
         default: true
 
+    outputs:
+      configure_changes:
+        description: Differences in effective configuration
+        value: ${{ jobs.package.outputs.configure_changes }}
+
 concurrency:
   group: macos-${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
@@ -24,6 +29,9 @@ jobs:
     runs-on: macos-26
     env:
         MACOSX_DEPLOYMENT_TARGET: 14
+        BUILD_SETTINGS: opengl=1 sdl2=1 macos_add_frameworks=0 macos_bundle_libs=${{ inputs.publish_artifacts && '1' || '0' }} register_install_target=${{ inputs.publish_artifacts && '1' || '0' }}
+    outputs:
+      configure_changes: ${{ steps.configure.outputs.changes }}
     steps:
       - name: Clone Repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -38,7 +46,10 @@ jobs:
 
       - name: Install Dependencies
         working-directory: src
-        run: brew bundle --verbose
+        run: |
+          brew bundle --verbose
+          readline_prefix="$(brew --prefix readline)"
+          printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig\n' "$readline_prefix" >> "$GITHUB_ENV"
 
       - name: Update gamecontrollerdb.txt
         if: ${{ inputs.publish_artifacts }}
@@ -55,22 +66,12 @@ jobs:
         run: >
           set -eu
 
-          # I do not know why, but readline is not found by pkg-config
-
-          # For a idea of a fix see: https://superuser.com/a/1277306
-
-          export PKG_CONFIG_PATH="$(brew --prefix readline)/lib/pkgconfig"
-
-          # run build
+          read -r -a settings <<< "$BUILD_SETTINGS"
 
           scons
           -j4
           -k
-          opengl=1
-          sdl2=1
-          macos_add_frameworks=0
-          macos_bundle_libs=0
-          register_install_target=0
+          "${settings[@]}"
           build/d1x-rebirth/d1x-rebirth
           build/d2x-rebirth/d2x-rebirth
 
@@ -80,21 +81,14 @@ jobs:
         run: >
           set -eu
 
-          # I do not know why, but readline is not found by pkg-config
-
-          # For a idea of a fix see: https://superuser.com/a/1277306
-
-          export PKG_CONFIG_PATH="$(brew --prefix readline)/lib/pkgconfig"
-
           # run build
+
+          read -r -a settings <<< "$BUILD_SETTINGS"
 
           scons
           -j4
           -k
-          opengl=1
-          sdl2=1
-          macos_add_frameworks=0
-          macos_bundle_libs=1
+          "${settings[@]}"
           build/D{1,2}X-Rebirth.app
 
           # Copy gamecontrollerdb.txt into app bundles
@@ -106,6 +100,14 @@ jobs:
           done
 
           mv build/D{1,2}X-Rebirth.app ..
+
+      - name: Compare configure results
+        id: configure
+        if: github.workflow == 'Continuous Integration'
+        uses: ./src/.github/actions/compare-configure
+        with:
+          source: src
+          flags: ${{ env.BUILD_SETTINGS }}
 
       - name: Upload SConf log
         if: ${{ !cancelled() }}
@@ -125,8 +127,6 @@ jobs:
         working-directory: src
         run: >
           set -eu
-
-          export PKG_CONFIG_PATH="$(brew --prefix readline)/lib/pkgconfig"
 
           scons
           -j4
