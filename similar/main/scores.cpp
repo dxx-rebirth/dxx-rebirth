@@ -595,8 +595,8 @@ void scores_menu_items::prepare_row(row &r, const stats_info &stats, std::ostrin
 	}
 	{
 		const auto &&d1 = std::div(stats.seconds, 60);
-		const auto &&d2 = std::div(d1.rem, 60);
-		auto time_length = std::snprintf(r.time_played.data(), r.time_played.size(), "%d:%02d:%02d", d1.quot, d2.quot, d2.rem);
+		const auto &&d2 = std::div(d1.quot, 60);
+		auto time_length = std::snprintf(r.time_played.data(), r.time_played.size(), "%d:%02d:%02d", d2.quot, d2.rem, d1.rem);
 		auto tb = r.time_played.begin();
 		std::replace(tb, std::next(tb, time_length), '1', '\x84');
 	}
