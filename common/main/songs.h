@@ -55,6 +55,7 @@ std::optional<song_number> songs_is_playing();
 #define SONG_EXT_OGG            "ogg"
 #define SONG_EXT_FLAC           "flac"
 #define SONG_EXT_MP3            "mp3"
+#define SONG_EXT_WAV            "wav"
 #endif
 
 #if !DXX_USE_SDLMIXER
