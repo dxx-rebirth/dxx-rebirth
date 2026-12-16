@@ -15,6 +15,11 @@ on:
         type: boolean
         default: true
 
+    outputs:
+      configure_changes:
+        description: Differences in effective configuration
+        value: ${{ jobs.package.outputs.configure_changes }}
+
 concurrency:
   group: linux-${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
@@ -22,6 +27,10 @@ jobs:
   package:
     name: GCC 15
     runs-on: ubuntu-26.04
+    env:
+      BUILD_SETTINGS: CXX=g++-15 sdl2=1 register_runtime_test_link_targets=1
+    outputs:
+      configure_changes: ${{ steps.configure.outputs.changes }}
     steps:
       - name: Clone Repository
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
@@ -46,10 +55,11 @@ jobs:
           libgl-dev
           libglu1-mesa-dev
 
-      - name: Collect architecture
+      - name: Collect architecture and build settings
         id: architecture
         run: |
           printf 'uname_m=%s\n' "$(uname -m)" >> "$GITHUB_OUTPUT"
+          printf 'BUILD_SETTINGS=%s CXXFLAGS=-flto=%s\n' "$BUILD_SETTINGS" "$(nproc)" >> "$GITHUB_ENV"
 
       - name: Update gamecontrollerdb.txt
         if: ${{ inputs.publish_artifacts }}
@@ -67,6 +77,8 @@ jobs:
 
           nproc="$(nproc)"
 
+          read -r -a settings <<< "$BUILD_SETTINGS"
+
           bwrap
           --unshare-net
           --unshare-pid
@@ -79,11 +91,16 @@ jobs:
           scons
           "-j$nproc"
           -k
-          CXX=g++-15
-          sdl2=1
-          "CXXFLAGS=-flto=$(( $nproc + 1 / 2 ))"
-          register_runtime_test_link_targets=1
+          "${settings[@]}"
           . check
+
+      - name: Compare configure results
+        id: configure
+        if: github.workflow == 'Continuous Integration'
+        uses: ./.github/actions/compare-configure
+        with:
+          source: .
+          flags: ${{ env.BUILD_SETTINGS }}
 
       - name: Upload SConf log
         if: ${{ !cancelled() }}
@@ -135,6 +152,8 @@ jobs:
         run: >
           nproc="$(nproc)"
 
+          read -r -a settings <<< "$BUILD_SETTINGS"
+
           bwrap
           --unshare-net
           --unshare-pid
@@ -147,9 +166,6 @@ jobs:
           scons
           "-j$nproc"
           -k
-          CXX=g++-15
-          sdl2=1
-          "CXXFLAGS=-flto=$(( $nproc + 1 / 2 ))"
-          register_runtime_test_link_targets=1
+          "${settings[@]}"
           check_header_includes=1
           build/{common,d1x-rebirth,d2x-rebirth}/check_header_includes
