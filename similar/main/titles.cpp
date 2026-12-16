@@ -55,6 +55,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "text.h"
 #include "piggy.h"
 #include "songs.h"
+#include "config.h"
 #include "movie.h"
 #include "physfsrwops.h"
 #if DXX_USE_SDLMIXER
@@ -700,13 +701,16 @@ static void briefing_audio_stop(briefing *br)
 		Mix_FreeChunk(br->briefing_audio);
 		br->briefing_audio = nullptr;
 		// Restore music volume
-		Mix_VolumeMusic(MIX_MAX_VOLUME);
+		songs_set_volume(CGameCfg.MusicVolume);
 	}
 }
 
 static void briefing_audio_play(briefing *br, const char *filename)
 {
 	briefing_audio_stop(br);
+	// Voiceovers only match the built-in briefings
+	if (!PLAYING_BUILTIN_MISSION)
+		return;
 	RAIIPHYSFS_File fp{PHYSFS_openRead(filename)};
 	if (!fp)
 	{
@@ -732,7 +736,7 @@ static void briefing_audio_play(briefing *br, const char *filename)
 		return;
 	}
 	// Lower music volume while voiceover plays
-	Mix_VolumeMusic(MIX_MAX_VOLUME / 2);
+	songs_set_volume((CGameCfg.MusicVolume + 1) / 2);	// 1 would round down to silence
 	br->briefing_audio_channel = Mix_PlayChannel(-1, br->briefing_audio, 0);
 	con_printf(CON_NORMAL, "D1X: playing briefing audio <%s> on channel %d", filename, br->briefing_audio_channel);
 }
@@ -1662,8 +1666,12 @@ static int new_briefing_screen(grs_canvas &canvas, briefing *br, int first)
 
 	br->message = get_briefing_message(br, d1_briefing_screens[br->cur_screen].message_num);
 #if DXX_USE_SDLMIXER
+	// Ending messages also start at 1, but have no voiceovers
+	if (br->level_num != ENDING_LEVEL_NUM_OEMSHARE && br->level_num != ENDING_LEVEL_NUM_REGISTER)
 	{
-		const auto msg_num = d1_briefing_screens[br->cur_screen].message_num;
+		// Voiceovers follow the message numbers in the full table.
+		// The shareware table has the same rows up to its ending.
+		const auto msg_num = D1_Briefing_screens_full[br->cur_screen].message_num;
 		char audio_filename[16];
 		snprintf(audio_filename, sizeof(audio_filename), "brf%02d.wav", msg_num);
 		briefing_audio_play(br, audio_filename);
