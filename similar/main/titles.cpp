@@ -707,6 +707,9 @@ static void briefing_audio_stop(briefing *br)
 static void briefing_audio_play(briefing *br, const char *filename)
 {
 	briefing_audio_stop(br);
+	// Voiceovers only match the built-in briefings
+	if (!PLAYING_BUILTIN_MISSION)
+		return;
 	RAIIPHYSFS_File fp{PHYSFS_openRead(filename)};
 	if (!fp)
 	{
@@ -1662,8 +1665,12 @@ static int new_briefing_screen(grs_canvas &canvas, briefing *br, int first)
 
 	br->message = get_briefing_message(br, d1_briefing_screens[br->cur_screen].message_num);
 #if DXX_USE_SDLMIXER
+	// Ending messages also start at 1, but have no voiceovers
+	if (br->level_num != ENDING_LEVEL_NUM_OEMSHARE && br->level_num != ENDING_LEVEL_NUM_REGISTER)
 	{
-		const auto msg_num = d1_briefing_screens[br->cur_screen].message_num;
+		// Voiceovers follow the message numbers in the full table.
+		// The shareware table has the same rows up to its ending.
+		const auto msg_num = D1_Briefing_screens_full[br->cur_screen].message_num;
 		char audio_filename[16];
 		snprintf(audio_filename, sizeof(audio_filename), "brf%02d.wav", msg_num);
 		briefing_audio_play(br, audio_filename);
