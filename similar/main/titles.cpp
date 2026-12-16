@@ -55,6 +55,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "text.h"
 #include "piggy.h"
 #include "songs.h"
+#include "config.h"
 #include "movie.h"
 #include "physfsrwops.h"
 #if DXX_USE_SDLMIXER
@@ -700,7 +701,7 @@ static void briefing_audio_stop(briefing *br)
 		Mix_FreeChunk(br->briefing_audio);
 		br->briefing_audio = nullptr;
 		// Restore music volume
-		Mix_VolumeMusic(MIX_MAX_VOLUME);
+		songs_set_volume(CGameCfg.MusicVolume);
 	}
 }
 
@@ -735,7 +736,7 @@ static void briefing_audio_play(briefing *br, const char *filename)
 		return;
 	}
 	// Lower music volume while voiceover plays
-	Mix_VolumeMusic(MIX_MAX_VOLUME / 2);
+	songs_set_volume((CGameCfg.MusicVolume + 1) / 2);	// 1 would round down to silence
 	br->briefing_audio_channel = Mix_PlayChannel(-1, br->briefing_audio, 0);
 	con_printf(CON_NORMAL, "D1X: playing briefing audio <%s> on channel %d", filename, br->briefing_audio_channel);
 }
