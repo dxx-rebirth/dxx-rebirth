@@ -336,6 +336,12 @@ int mix_play_file(const char *filename, int loop, void (*const entry_hook_finish
 // What to do when stopping song playback
 void mix_free_music()
 {
+	/* `Mix_HaltMusic` runs the finished-track hook before it returns.  Clear
+	 * the hook first, so that stopping a track is not reported as the end of
+	 * that track.  Otherwise, the jukebox hook starts the next track while
+	 * the caller is stopping or replacing the music.
+	 */
+	Mix_HookMusicFinished(nullptr);
 	Mix_HaltMusic();
 #if DXX_USE_ADLMIDI
 	/* Only ADLMIDI can set a hook, so if ADLMIDI is compiled out, there is no
@@ -370,7 +376,7 @@ void mix_set_music_volume(int vol)
 
 void mix_stop_music()
 {
-	Mix_HaltMusic();
+	mix_free_music();
 }
 
 void mix_pause_music()
