@@ -80,24 +80,31 @@ struct PCXHeader
 #endif
 
 #if DXX_USE_SDLIMAGE
-static auto load_physfs_blob(const char *const filename)
+constexpr unsigned pcx_max_xsize{3840};
+constexpr unsigned pcx_max_ysize{2400};
+/* 128-byte header, worst-case RLE of two bytes per pixel, and the
+ * 256-color palette with its marker byte.
+ */
+constexpr std::size_t pcx_max_file_size{128 + 2 * std::size_t{pcx_max_xsize} * pcx_max_ysize + 1 + 256 * 3};
+
+static auto load_physfs_blob(const char *const filename, const std::size_t max_size, const con_priority priority)
 {
 	unique_span<uint8_t> result;
 	if (RAIIPHYSFS_File file{PHYSFS_openRead(filename)}; !file)
 	{
 		[[unlikely]];
-		con_printf(CON_VERBOSE, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+		con_printf(priority, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
 	}
-	else if (const std::size_t fsize = PHYSFS_fileLength(file); fsize > 0x100000u)
+	else if (const std::size_t fsize = PHYSFS_fileLength(file); fsize > max_size)
 	{
 		[[unlikely]];
-		con_printf(CON_VERBOSE, "%s:%u: file too large \"%s\"", __FILE__, __LINE__, filename);
+		con_printf(priority, "%s:%u: file too large \"%s\"", __FILE__, __LINE__, filename);
 	}
 	else if (!std::cmp_equal(PHYSFSX_readBytes(file, (result = {fsize}).get(), fsize), fsize))
 	{
 		[[unlikely]];
 		result.reset();
-		con_printf(CON_VERBOSE, "%s:%u: failed to read \"%s\"", __FILE__, __LINE__, filename);
+		con_printf(priority, "%s:%u: failed to read \"%s\"", __FILE__, __LINE__, filename);
 	}
 	return result;
 }
@@ -119,9 +126,9 @@ static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &b
 		return pcx_result::ERROR_NO_PALETTE;
 	const unsigned xsize = s.w;
 	const unsigned ysize = s.h;
-	if (xsize > 3840)
+	if (xsize > pcx_max_xsize)
 		return pcx_result::ERROR_MEMORY;
-	if (ysize > 2400)
+	if (ysize > pcx_max_ysize)
 		return pcx_result::ERROR_MEMORY;
 	DXX_CHECK_MEM_IS_DEFINED(std::span(static_cast<const std::byte *>(s.pixels), xsize * ysize));
 	gr_init_bitmap_alloc(bmp, bm_mode::linear, 0, 0, xsize, ysize, xsize);
@@ -183,7 +190,7 @@ namespace {
 static auto load_decoded_physfs_blob(const char *const filename)
 {
 	unique_span<uint8_t> decoded_buffer;
-	auto encoded_blob{load_physfs_blob(filename)};
+	auto encoded_blob{load_physfs_blob(filename, 0x100000u, CON_VERBOSE)};
 	const auto b{encoded_blob.get()};
 	if (!b)
 		return decoded_buffer;
@@ -221,12 +228,11 @@ namespace dcx {
 pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 #if DXX_USE_SDLIMAGE
-	auto blob{load_physfs_blob(filename)};
+	auto blob{load_physfs_blob(filename, pcx_max_file_size, CON_NORMAL)};
 	const auto b{blob.get()};
 	if (!b)
 	{
 		[[unlikely]];
-		con_printf(CON_NORMAL, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
 		return pcx_result::ERROR_OPENING;
 	}
 	return pcx_read_bitmap(filename, bmp, palette, RWops_ptr{SDL_RWFromConstMem(b, blob.size())});
