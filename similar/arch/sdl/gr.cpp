@@ -262,15 +262,29 @@ void gr_palette_load( palette_array_t &pal )
 	range_for (const int i, xrange(64u))
 		gamma[i] = static_cast<int>((pow((14.0 / 32.0), 1.0) * i) + 0.5);
 
+	auto &fade_row = gr_fade_table[(gr_fade_level{14})];
+	static palette_array_t fade_row_palette;
+	static std::array<color_t, 256> computed_fade_row;
+	// gr_read_palette_file() replaces the row with the one from the file
+	const bool fade_row_valid{fade_row_palette == gr_palette && computed_fade_row == fade_row};
+	if (!fade_row_valid)
+		// gr_palette may have changed since these colors were computed
+		reset_computed_colors();
+
 	std::array<SDL_Color, 256> colors{};
 	for (int i = 0, j = 0; j < 256; j++)
 	{
-		const auto c = gr_find_closest_color(gamma[gr_palette[j].r], gamma[gr_palette[j].g], gamma[gr_palette[j].b]);
-		gr_fade_table[(gr_fade_level{14})][j] = c;
+		if (!fade_row_valid)
+			fade_row[j] = gr_find_closest_color(gamma[gr_palette[j].r], gamma[gr_palette[j].g], gamma[gr_palette[j].b]);
 		colors[j].r = (min(gr_current_pal[i].r + gr_palette_gamma, 63)) * 4;
 		colors[j].g = (min(gr_current_pal[i].g + gr_palette_gamma, 63)) * 4;
 		colors[j].b = (min(gr_current_pal[i].b + gr_palette_gamma, 63)) * 4;
 		i++;
+	}
+	if (!fade_row_valid)
+	{
+		fade_row_palette = gr_palette;
+		computed_fade_row = fade_row;
 	}
 
 	SDL_SetColors(canvas, colors.data(), 0, colors.size());
