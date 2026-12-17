@@ -411,7 +411,7 @@ static void render_countdown_gauge(grs_canvas &canvas)
 	}
 }
 
-static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, const control_info &Controls)
+static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const control_info &Controls)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vmobjptr = Objects.vmptr;
@@ -454,7 +454,7 @@ static void game_draw_hud_stuff(const d_robot_info_array &Robot_info, grs_canvas
 		Game_mode = Newdemo_game_mode;
 
 	auto &plrobj = get_local_plrobj();
-	draw_hud(Robot_info, canvas, plrobj, Controls, Game_mode);
+	draw_hud(Robot_info, canvas, view_canvas, plrobj, Controls, Game_mode);
 
 	if (Newdemo_state == ND_STATE_PLAYBACK)
 		Game_mode = previous_game_mode;
@@ -872,13 +872,23 @@ void game_render_frame_mono(const d_robot_info_array &Robot_info, const control_
 #if DXX_USE_STEREOSCOPIC_RENDER
 		if (VR_stereo != StereoFormat::None)
 		{
-			game_draw_hud_stuff(Robot_info, VR_hud_left, Controls);
-			game_draw_hud_stuff(Robot_info, VR_hud_right, Controls);
+			game_draw_hud_stuff(Robot_info, VR_hud_left, VR_hud_left, Controls);
+			game_draw_hud_stuff(Robot_info, VR_hud_right, VR_hud_right, Controls);
 		}
 		else
 #endif
+		if (const auto layout{get_status_bar_layout()}; PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar && !layout.stretched)
 		{
-			game_draw_hud_stuff(Robot_info, Screen_3d_window, Controls);
+			/* The 3D view continues behind a shrunken status bar.  Keep
+			 * the HUD text above the bar.
+			 */
+			grs_subcanvas hud_canvas;
+			gr_init_sub_canvas(hud_canvas, Screen_3d_window, 0, 0, Screen_3d_window.cv_bitmap.bm_w, layout.bar_top);
+			game_draw_hud_stuff(Robot_info, hud_canvas, Screen_3d_window, Controls);
+		}
+		else
+		{
+			game_draw_hud_stuff(Robot_info, Screen_3d_window, Screen_3d_window, Controls);
 		}
 	}
 
@@ -969,7 +979,13 @@ static void update_cockpits(grs_canvas &canvas)
 				PIGGY_PAGE_IN(bi);
 				grs_bitmap *const bm = &GameBitmaps[bi];
 #if DXX_USE_OGL
-			ogl_ubitmapm_cs(canvas, 0, (HIRESMODE ? (SHEIGHT * 2) / 2.6 : (SHEIGHT * 2) / 2.72), opengl_bitmap_use_dst_canvas, (static_cast<int>(static_cast<double>(bm->bm_h) * (HIRESMODE ? static_cast<double>(SHEIGHT) / 480 : static_cast<double>(SHEIGHT) / 200) + 0.5)), *bm, 255);
+			const auto layout{get_status_bar_layout()};
+			if (!layout.stretched)
+				/* The bar is drawn over the 3D view.  Its transparent
+				 * pixels must not show the view.
+				 */
+				gr_rect(canvas, layout.x, layout.bar_top, layout.x + layout.w - 1, SHEIGHT - 1, 0);
+			ogl_ubitmapm_cs(canvas, layout.x, layout.bar_top, layout.stretched ? opengl_bitmap_use_dst_canvas : static_cast<int>(layout.w), (static_cast<int>(static_cast<double>(bm->bm_h) * (HIRESMODE ? static_cast<double>(layout.h) / 480 : static_cast<double>(layout.h) / 200) + 0.5)), *bm, 255);
 #else
 			gr_ubitmapm(canvas, 0, SHEIGHT - bm->bm_h, *bm);
 #endif

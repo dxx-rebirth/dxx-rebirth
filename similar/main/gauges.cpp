@@ -2552,7 +2552,7 @@ static void show_cockpit_cloak_invul_timer(grs_canvas &canvas, const fix64 effec
 	snprintf(countdown, sizeof(countdown), "%lu", static_cast<unsigned long>(effect_end / F1_0));
 	gr_set_fontcolor(canvas, BM_XRGB(31, 31, 31), TRANSPARENCY_COLOR);
 	const auto &&[ow, oh] = gr_get_string_size(*canvas.cv_font, countdown);
-	const int x = grd_curscreen->get_screen_width() / (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar
+	const int x = canvas.cv_bitmap.bm_w / (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar
 		? 2.266
 		: 1.951
 	);
@@ -3125,7 +3125,7 @@ static void sb_draw_energy_bar(const hud_draw_context_hs_mr hudctx, const unsign
 #elif DXX_BUILD_DESCENT == 2
 	unsigned y = SB_ENERGY_GAUGE_Y + SB_ENERGY_GAUGE_H - GAME_FONT->ft_h - (GAME_FONT->ft_h / 4);
 #endif
-	gr_printf(canvas, *canvas.cv_font, (grd_curscreen->get_screen_width() / 3) - (ew / 2), hudctx.yscale(y), "%d", energy);
+	gr_printf(canvas, *canvas.cv_font, (canvas.cv_bitmap.bm_w / 3) - (ew / 2), hudctx.yscale(y), "%d", energy);
 }
 
 #if DXX_BUILD_DESCENT == 2
@@ -3174,7 +3174,7 @@ static void sb_draw_shield_num(const hud_draw_context_hs_mr hudctx, const unsign
 	auto &game_font = *GAME_FONT;
 	const auto sw = gr_get_string_size(game_font, get_gauge_width_string(shield)).width;
 	auto &multires_gauge_graphic = hudctx.multires_gauge_graphic;
-	gr_printf(canvas, game_font, (grd_curscreen->get_screen_width() / 2.266) - (sw / 2), hudctx.yscale(SB_SHIELD_NUM_Y), "%d", shield);
+	gr_printf(canvas, game_font, (canvas.cv_bitmap.bm_w / 2.266) - (sw / 2), hudctx.yscale(SB_SHIELD_NUM_Y), "%d", shield);
 }
 
 static void sb_draw_shield_bar(const hud_draw_context_hs_mr hudctx, const int shield)
@@ -3837,7 +3837,7 @@ void show_HUD_names(const d_robot_info_array &Robot_info, grs_canvas &canvas, co
 }
 
 //draw all the things on the HUD
-void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, const object &plrobj, const control_info &Controls, const game_mode_flags Game_mode)
+void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const object &plrobj, const control_info &Controls, const game_mode_flags Game_mode)
 {
 	auto &Objects = LevelUniqueObjectState.Objects;
 	auto &vcobjptr = Objects.vcptr;
@@ -3902,7 +3902,7 @@ void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, const ob
 	//	Show other stuff if not in rearview or letterbox.
 	if (!Rear_view && PlayerCfg.CockpitMode[1] != cockpit_mode_t::rear_view)
 	{
-		show_HUD_names(Robot_info, canvas, Game_mode);
+		show_HUD_names(Robot_info, view_canvas, Game_mode);
 
 		if (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar || PlayerCfg.CockpitMode[1] == cockpit_mode_t::full_screen)
 			hud_show_homing_warning(canvas, player_info.homing_object_dist);
@@ -3960,13 +3960,13 @@ void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, const ob
 		if (+(Game_mode & GM_MULTI) && Show_kill_list != show_kill_list_mode::None)
 			hud_show_kill_list(vcobjptr, canvas, Game_mode);
 		if (PlayerCfg.CockpitMode[1] != cockpit_mode_t::letterbox)
-			show_reticle(canvas, player_info, PlayerCfg.ReticleType, 1);
+			show_reticle(view_canvas, player_info, PlayerCfg.ReticleType, 1);
 		if (PlayerCfg.CockpitMode[1] != cockpit_mode_t::letterbox && Newdemo_state != ND_STATE_PLAYBACK && PlayerCfg.MouseFlightSim && PlayerCfg.MouseFSIndicator)
 		{
-			const auto gwidth = canvas.cv_bitmap.bm_w;
-			const auto gheight = canvas.cv_bitmap.bm_h;
+			const auto gwidth = view_canvas.cv_bitmap.bm_w;
+			const auto gheight = view_canvas.cv_bitmap.bm_h;
 			auto &raw_mouse_axis = Controls.raw_mouse_axis;
-			show_mousefs_indicator(canvas, raw_mouse_axis[0], raw_mouse_axis[1], raw_mouse_axis[2], gwidth / 2, gheight / 2, gheight / 4);
+			show_mousefs_indicator(view_canvas, raw_mouse_axis[0], raw_mouse_axis[1], raw_mouse_axis[2], gwidth / 2, gheight / 2, gheight / 4);
 		}
 	}
 
@@ -3977,6 +3977,79 @@ void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, const ob
 		auto &game_font = *GAME_FONT;
 		gr_string(canvas, game_font, 0x8000, canvas.cv_bitmap.bm_h - LINE_SPACING(game_font, game_font), TXT_REAR_VIEW);
 	}
+}
+
+status_bar_layout get_status_bar_layout()
+{
+	const unsigned screen_width = SWIDTH;
+	const unsigned screen_height = SHEIGHT;
+	const auto bar_top = [](const unsigned h) {
+		return static_cast<int>(HIRESMODE ? (h * 2) / 2.6 : (h * 2) / 2.72);
+	};
+#if DXX_USE_OGL
+	if (const auto step{PlayerCfg.StatusBarSize}; step < status_bar_size_max)
+	{
+		/* The smallest bar takes 5% of the screen height.  Each step adds an
+		 * equal share up to the height of the stretched bar.  The bar keeps
+		 * the 4:3 proportions of the screen it was drawn for.
+		 */
+		const double full_height = 1 - bar_top(screen_height) / static_cast<double>(screen_height);
+		constexpr double min_height = 0.05;
+		const double bar_height = min_height + (full_height - min_height) * step / status_bar_size_max;
+		const unsigned h = std::lround(screen_height * bar_height / full_height);
+		const unsigned w = std::min(screen_width, h * 4 / 3);
+		const int x = (screen_width - w) / 2;
+		const int y = screen_height - h;
+		return {x, y, w, h, y + bar_top(h), false};
+	}
+#endif
+	return {0, 0, screen_width, screen_height, bar_top(screen_height), true};
+}
+
+namespace {
+
+/* Gauge fonts follow the size of a shrunken status bar.  Like the font
+ * loader, fit the font in both dimensions of the screen it was drawn for, so
+ * that the text is as wide as on a 4:3 screen.
+ */
+class status_bar_font_scale
+{
+	static float fit(const unsigned w, const unsigned h)
+	{
+		return HIRESMODE
+			? std::min(w / 640.f, h / 480.f)
+			: std::min(w / 320.f, h / 200.f);
+	}
+	const font_x_scale_proportion previous_x{FNTScaleX};
+	const font_y_scale_proportion previous_y{FNTScaleY};
+public:
+	status_bar_font_scale(const status_bar_layout &layout)
+	{
+		if (layout.stretched)
+			return;
+		const float scale = fit(layout.w, layout.h) / fit(SWIDTH, SHEIGHT);
+		FNTScaleX.reset(previous_x * scale);
+		FNTScaleY.reset(previous_y * scale);
+	}
+	~status_bar_font_scale()
+	{
+		FNTScaleX = previous_x;
+		FNTScaleY = previous_y;
+	}
+	status_bar_font_scale(const status_bar_font_scale &) = delete;
+	status_bar_font_scale &operator=(const status_bar_font_scale &) = delete;
+};
+
+/* The status bar layout in status bar mode, otherwise the whole screen. */
+static status_bar_layout get_gauge_layout()
+{
+	if (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar)
+		return get_status_bar_layout();
+	const unsigned screen_width = grd_curscreen->get_screen_width();
+	const unsigned screen_height = grd_curscreen->get_screen_height();
+	return {0, 0, screen_width, screen_height, static_cast<int>(screen_height), true};
+}
+
 }
 
 //print out some player statistics
@@ -4005,7 +4078,15 @@ void render_gauges(grs_canvas &canvas, const game_mode_flags Game_mode)
 	}
 
 	const local_multires_gauge_graphic multires_gauge_graphic{};
-	const hud_draw_context_hs_mr hudctx(canvas, grd_curscreen->get_screen_width(), grd_curscreen->get_screen_height(), multires_gauge_graphic);
+	const auto layout{get_gauge_layout()};
+	grs_subcanvas status_bar_canvas;
+	if (!layout.stretched)
+	{
+		gr_init_sub_canvas(status_bar_canvas, canvas, layout.x, layout.y, layout.w, layout.h);
+		gr_set_curfont(status_bar_canvas, *GAME_FONT);
+	}
+	const status_bar_font_scale font_scale{layout};
+	const hud_draw_context_hs_mr hudctx(layout.stretched ? canvas : status_bar_canvas, layout.w, layout.h, multires_gauge_graphic);
 	draw_weapon_boxes(hudctx, player_info);
 	if (PlayerCfg.CockpitMode[1] == cockpit_mode_t::full_cockpit)
 	{
@@ -4071,7 +4152,7 @@ void render_gauges(grs_canvas &canvas, const game_mode_flags Game_mode)
 		}
 		draw_keys_state(hudctx, player_info.powerup_flags).draw_all_statusbar_keys();
 
-		const auto is_multiplayer{+(Game_mode & GM_MULTI)}; sb_show_lives(hudctx, HUD_SCALE_AR(grd_curscreen->get_screen_width(), grd_curscreen->get_screen_height(), hudctx.multires_gauge_graphic), player_info, is_multiplayer);
+		const auto is_multiplayer{+(Game_mode & GM_MULTI)}; sb_show_lives(hudctx, HUD_SCALE_AR(hudctx.xscale, hudctx.yscale), player_info, is_multiplayer);
 		const auto is_multiplayer_non_cooperative{is_multiplayer && !(Game_mode & GM_MULTI_COOP)};
 		sb_show_score(hudctx, player_info, is_multiplayer_non_cooperative);
 
@@ -4164,8 +4245,18 @@ void do_cockpit_window_view(grs_canvas &canvas, const gauge_inset_window_view wi
 
 		auto &resbox = gauge_boxes[multires_gauge_graphic.hiresmode];
 		auto &weaponbox = resbox[win];
-		const auto box = &weaponbox[(PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar) ? gauge_hud_type::statusbar : gauge_hud_type::cockpit];
-		gr_init_sub_canvas(window_canv, canvas, hudctx.xscale(box->left), hudctx.yscale(box->top), hudctx.xscale(box->right - box->left + 1), hudctx.yscale(box->bot - box->top + 1));
+		if (PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar)
+		{
+			const auto layout{get_status_bar_layout()};
+			const hud_draw_context_hs_mr status_bar_hudctx(window_canv, layout.w, layout.h, multires_gauge_graphic);
+			auto &box = weaponbox[gauge_hud_type::statusbar];
+			gr_init_sub_canvas(window_canv, canvas, layout.x + status_bar_hudctx.xscale(box.left), layout.y + status_bar_hudctx.yscale(box.top), status_bar_hudctx.xscale(box.right - box.left + 1), status_bar_hudctx.yscale(box.bot - box.top + 1));
+		}
+		else
+		{
+			auto &box = weaponbox[gauge_hud_type::cockpit];
+			gr_init_sub_canvas(window_canv, canvas, hudctx.xscale(box.left), hudctx.yscale(box.top), hudctx.xscale(box.right - box.left + 1), hudctx.yscale(box.bot - box.top + 1));
+		}
 	}
 
 	gr_set_current_canvas(window_canv);
@@ -4190,6 +4281,7 @@ void do_cockpit_window_view(grs_canvas &canvas, const gauge_inset_window_view wi
 		if (Color_0_31_0 == -1)
 			Color_0_31_0 = BM_XRGB(0,31,0);
 		gr_set_fontcolor(window_canv, Color_0_31_0, TRANSPARENCY_COLOR);
+		const status_bar_font_scale font_scale{get_gauge_layout()};
 		auto &game_font = *GAME_FONT;
 		gr_string(window_canv, game_font, 0x8000, FSPACY(1), label);
 	}

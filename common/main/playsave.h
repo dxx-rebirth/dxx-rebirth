@@ -202,6 +202,7 @@ struct player_config : prohibit_void_ptr<>
 	std::array<int, 4> ReticleRGBA;
 	int ReticleSize;
 	reticle_type ReticleType;
+	uint8_t StatusBarSize;
 #if DXX_BUILD_DESCENT == 2
 	MissileViewMode MissileViewEnabled;
 	uint8_t ThiefModifierFlags;
