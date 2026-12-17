@@ -123,9 +123,18 @@ static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &b
 		return pcx_result::ERROR_MEMORY;
 	if (ysize > 2400)
 		return pcx_result::ERROR_MEMORY;
-	DXX_CHECK_MEM_IS_DEFINED(std::span(static_cast<const std::byte *>(s.pixels), xsize * ysize));
+	/* The rows of the surface are `pitch` bytes apart.  SDL aligns the
+	 * pitch, so it is larger than the width when the width is not a
+	 * multiple of 4.
+	 */
+	const auto pitch = static_cast<std::size_t>(s.pitch);
+	if (ysize)
+		DXX_CHECK_MEM_IS_DEFINED(std::span(static_cast<const std::byte *>(s.pixels), pitch * (ysize - 1) + xsize));
 	gr_init_bitmap_alloc(bmp, bm_mode::linear, 0, 0, xsize, ysize, xsize);
-	std::copy_n(reinterpret_cast<const uint8_t *>(s.pixels), xsize * ysize, &bmp.get_bitmap_data()[0]);
+	const auto src = static_cast<const uint8_t *>(s.pixels);
+	const auto dst = &bmp.get_bitmap_data()[0];
+	for (std::size_t y = 0; y != ysize; ++y)
+		std::copy_n(src + y * pitch, xsize, dst + y * xsize);
 	std::ranges::transform(std::span(fpal->colors, fpal->colors + palette.size()), palette.begin(),
 		[](const SDL_Color &c) {
 			return rgb_t{
