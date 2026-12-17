@@ -331,6 +331,8 @@ struct grs_font : public prohibit_void_ptr<>
 	// These fields do not participate in disk i/o!
 	std::unique_ptr<grs_bitmap[]> ft_bitmaps;
 	grs_main_bitmap ft_parent_bitmap;
+#else
+	palette_array_t ft_palette{};	// gr_palette that the color data is mapped to
 #endif /* def OGL */
 };
 

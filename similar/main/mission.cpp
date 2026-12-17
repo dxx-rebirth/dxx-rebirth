@@ -801,6 +801,7 @@ Mission::~Mission()
 			char hogpath[PATH_MAX];
 			snprintf(hogpath, sizeof(hogpath), "%s.hog", path.c_str());
 			PHYSFSX_removeRelFromSearchPath(hogpath);
+			gr_invalidate_color_fonts();
 		}
 }
 
@@ -972,6 +973,7 @@ static const char *load_mission(const mle *const mission)
 #elif DXX_BUILD_DESCENT == 2
 			Warning("descent.hog not available!\n%s\nThis mission may be missing some files required for briefings and exit sequence.", PHYSFS_getErrorByCode(r));
 #endif
+		gr_invalidate_color_fonts();
 		if (!d_stricmp(Current_mission->path.c_str(), D1_MISSION_FILENAME))
 		{
 			load_mission_d1();
@@ -980,7 +982,10 @@ static const char *load_mission(const mle *const mission)
 	}
 #if DXX_BUILD_DESCENT == 2
 	else
+	{
 		PHYSFSX_removeRelFromSearchPath(descent_hog_basename);
+		gr_invalidate_color_fonts();
+	}
 #endif
 
 #if DXX_BUILD_DESCENT == 2
@@ -1036,6 +1041,7 @@ static const char *load_mission(const mle *const mission)
 		strcpy(&mission_filename[mission->path.size() + 1], "hog");		//change extension
 		std::array<char, PATH_MAX> pathname;
 		PHYSFSX_addRelToSearchPath(mission_filename.data(), pathname, physfs_search_path::prepend);
+		gr_invalidate_color_fonts();
 		set_briefing_filename(Current_mission->briefing_text_filename, &*Current_mission->filename);
 		Current_mission->ending_text_filename = Current_mission->briefing_text_filename;
 	}

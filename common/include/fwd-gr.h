@@ -298,6 +298,14 @@ namespace dcx {
 
 //remap (by re-reading) all the color fonts
 void gr_remap_color_fonts();
+//the font files may have changed, so the next remap has to read them even if the palette is the same
+#if DXX_USE_OGL
+static inline void gr_invalidate_color_fonts()
+{
+}
+#else
+void gr_invalidate_color_fonts();
+#endif
 void gr_set_curfont(grs_canvas &, const grs_font &);
 void gr_string(grs_canvas &, const grs_font &, int x, int y, const char *s, int w, int h);
 void gr_string(grs_canvas &, const grs_font &, int x, int y, const char *s);
