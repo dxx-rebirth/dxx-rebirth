@@ -119,6 +119,7 @@ union flatten_array
 namespace dcx {
 
 static std::unique_ptr<GLubyte[]> texbuf;
+static std::size_t texbuf_size;
 
 unsigned last_width=~0u,last_height=~0u;
 int GL_TEXTURE_2D_enabled=-1;
@@ -1446,18 +1447,26 @@ void ogl_init_pixel_buffers(unsigned w, unsigned h)
 	w = std::bit_ceil(w);	// convert to OpenGL texture size
 	h = std::bit_ceil(h);
 
-	texbuf = std::make_unique<GLubyte[]>(max(w, 1024u)*max(h, 256u)*4);	// must also fit big font texture
+	texbuf_size = max(w, 1024u)*max(h, 256u)*4;	// must also fit big font texture
+	texbuf = std::make_unique<GLubyte[]>(texbuf_size);
 }
 
 void ogl_close_pixel_buffers(void)
 {
 	texbuf.reset();
+	texbuf_size = 0;
+}
+
+bool ogl_can_load_texture(const unsigned w, const unsigned h)
+{
+	GLint max_size{};
+	glGetIntegerv(GL_MAX_TEXTURE_SIZE, &max_size);
+	return std::cmp_less_equal(std::bit_ceil(w), max_size) && std::cmp_less_equal(std::bit_ceil(h), max_size);
 }
 
 static void ogl_filltexbuf(const palette_array_t &pal, const uint8_t *const data, GLubyte *texp, const unsigned truewidth, const unsigned width, const unsigned height, const int dxo, const int dyo, const unsigned twidth, const unsigned theight, const int type, const int bm_flags, const int data_format)
 {
-	if ((width > max(static_cast<unsigned>(grd_curscreen->get_screen_width()), 1024u)) ||
-		(height > max(static_cast<unsigned>(grd_curscreen->get_screen_height()), 256u)))
+	if (!ogl_can_load_texture(width, height))
 		Error("Texture is too big: %ix%i", width, height);
 
 	for (unsigned y=0;y<theight;y++)
@@ -1655,6 +1664,14 @@ static int ogl_loadtexture(const palette_array_t &pal, const uint8_t *data, cons
 	tex.u = static_cast<float>(static_cast<double>(tex.w) / static_cast<double>(tex.tw));
 	tex.v = static_cast<float>(static_cast<double>(tex.h) / static_cast<double>(tex.th));
 
+	/* `texbuf` starts at the screen size.  Grow it for a bigger texture,
+	 * such as a high resolution menu background, at 4 bytes per pixel.
+	 */
+	if (const std::size_t size{std::size_t{tex.tw} * tex.th * 4}; size > texbuf_size)
+	{
+		texbuf = std::make_unique<GLubyte[]>(size);
+		texbuf_size = size;
+	}
 	auto *bufP = texbuf.get();
 	const uint8_t *outP = texbuf.get();
 	{
