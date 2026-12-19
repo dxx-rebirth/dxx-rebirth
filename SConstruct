@@ -935,7 +935,7 @@ struct %(N)s {
  * Fails: new clang + new libc++ + unique_ptr<T[]> (v3.6.0 confirmed broken).
 
 memory:2676:32: error: no type named 'type' in 'std::__1::enable_if<false, std::__1::unique_ptr<int [], std::__1::default_delete<int []> >::__nat>'; 'enable_if' cannot be used to disable this declaration
-            typename enable_if<__same_or_less_cv_qualified<_Pp, pointer>::value, __nat>::type = __nat()) _NOEXCEPT
+			typename enable_if<__same_or_less_cv_qualified<_Pp, pointer>::value, __nat>::type = __nat()) _NOEXCEPT
                                ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 .sconf_temp/conftest_43.cpp:26:11: note: in instantiation of member function 'std::__1::unique_ptr<int [], std::__1::default_delete<int []> >::unique_ptr' requested here
         using B::B;
@@ -959,6 +959,58 @@ I%(N)s a%(N)s()
 ''', '''
 	I%(N)s i = a%(N)s();
 	(void)i;
+'''
+),
+		Cxx11RequiredFeature('static_assert', '''
+static_assert(true, "global");
+struct A
+{
+	static const bool value = true;
+	static_assert(true, "class literal");
+	static_assert(A::value, "class static");
+	A()
+	{
+		static_assert(true, "constructor literal");
+		static_assert(value, "constructor static");
+	}
+};
+template <typename>
+struct B
+{
+	static const bool value = true;
+	static_assert(true, "template class literal");
+	static_assert(value, "template class static");
+	B(A a)
+	{
+		static_assert(true, "constructor literal");
+		static_assert(value, "constructor self static");
+		static_assert(A::value, "constructor static");
+		static_assert(a.value, "constructor member");
+	}
+	template <typename R>
+		B(B<R> &&)
+		{
+			static_assert(true, "template constructor literal");
+			static_assert(value, "template constructor self static");
+			static_assert(B<R>::value, "template constructor static");
+		}
+};
+template <typename T>
+static void f(B<T> b)
+{
+	static_assert(true, "template function literal");
+	static_assert(B<T>::value, "template function static");
+	static_assert(b.value, "template function member");
+}
+void f(A a);
+void f(A a)
+{
+	static_assert(true, "function literal");
+	static_assert(A::value, "function static");
+	static_assert(a.value, "function member");
+	f(B<long>(B<int>(a)));
+}
+''', '''
 '''
 ),
 ))
@@ -2270,66 +2322,6 @@ help:assume compiler supports __attribute__((unused))
 dxx_compiler_attribute_unused
 static void a(){}
 """, msg='for function __attribute__((unused))', successflags={'CXXFLAGS' : get_Werror_sequence(context.env['CXXFLAGS'], ('-Wunused',))})
-
-	@_custom_test
-	def check_cxx11_static_assert(self,context,_f='''
-static_assert(%(expr)s, "global");
-struct A
-{
-	static const bool value = %(expr)s;
-	static_assert(%(expr)s, "class literal");
-	static_assert(A::value, "class static");
-	A()
-	{
-		static_assert(%(expr)s, "constructor literal");
-		static_assert(value, "constructor static");
-	}
-};
-template <typename>
-struct B
-{
-	static const bool value = %(expr)s;
-	static_assert(%(expr)s, "template class literal");
-	static_assert(value, "template class static");
-	B(A a)
-	{
-		static_assert(%(expr)s, "constructor literal");
-		static_assert(value, "constructor self static");
-		static_assert(A::value, "constructor static");
-		static_assert(a.value, "constructor member");
-	}
-	template <typename R>
-		B(B<R> &&)
-		{
-			static_assert(%(expr)s, "template constructor literal");
-			static_assert(value, "template constructor self static");
-			static_assert(B<R>::value, "template constructor static");
-		}
-};
-template <typename T>
-static void f(B<T> b)
-{
-	static_assert(%(expr)s, "template function literal");
-	static_assert(B<T>::value, "template function static");
-	static_assert(b.value, "template function member");
-}
-void f(A a);
-void f(A a)
-{
-	static_assert(%(expr)s, "function literal");
-	static_assert(A::value, "function static");
-	static_assert(a.value, "function member");
-	f(B<long>(B<int>(a)));
-}
-'''
-			,_msg='for C++11 intrinsic static_assert when %s',_tdict={'expr' : 'true&&true'},_fdict={'expr' : 'false||false'}):
-		"""
-help:assume compiler supports C++ intrinsic static_assert
-"""
-		_Compile = self.Compile
-		if not (_Compile(context, text=_f % _tdict, main='f(A());', msg=_msg % 'true') and \
-				_Compile(context, text=_f % _fdict, main='f(A());', msg=_msg % 'false', expect_failure=True)):
-			raise SCons.Errors.StopError('C++ compiler does not support tested versions of C++11 static_assert.')
 
 	@_custom_test
 	def check_namespace_disambiguate(self,context,_successflags={'CPPDEFINES' : ['DXX_HAVE_CXX_DISAMBIGUATE_USING_NAMESPACE']}):
