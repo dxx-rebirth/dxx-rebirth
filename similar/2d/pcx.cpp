@@ -227,6 +227,8 @@ pcx_result bald_guy_load(const char *const filename, grs_main_bitmap &bmp, palet
 
 namespace dcx {
 
+namespace {
+
 pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 #if DXX_USE_SDLIMAGE
@@ -242,6 +244,8 @@ pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, pal
 #else
 	return pcx_support_not_compiled(filename, bmp, palette);
 #endif
+}
+
 }
 
 pcx_result pcx_read_bitmap_or_default(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
