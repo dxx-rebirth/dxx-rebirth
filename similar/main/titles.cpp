@@ -226,10 +226,20 @@ static void show_title_screen(const char *filename)
 #if DXX_BUILD_DESCENT == 2
 	ts->timer = timer_query() + i2f(3);
 #endif
-	const auto pcx_error = pcx_read_bitmap_or_default(filename, ts->title_bm, gr_palette);
-	if (pcx_error != pcx_result::success)
+	switch (const auto read_result{pcx_read_bitmap_or_default(filename, ts->title_bm, gr_palette)}; read_result.index())
 	{
-		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, filename, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
+		default:	// `default` is unreachable; all indexes are handled explicitly
+			static_assert(std::variant_size_v<decltype(read_result)> == 3);
+			break;
+		case 0:
+			[[likely]];
+			break;
+		case 1:
+			con_printf(CON_URGENT, "%s:%u: failed to load title background \"%s\": PhysFS error: %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(*std::get_if<1>(&read_result)));
+			break;
+		case 2:
+			con_printf(CON_URGENT, "%s:%u: failed to load title background \"%s\": PCX error: %s", __FILE__, __LINE__, filename, pcx_errormsg(*std::get_if<2>(&read_result)));
+			break;
 	}
 
 	gr_palette_load( gr_palette );
@@ -1509,14 +1519,24 @@ static int load_briefing_screen(grs_canvas &canvas, briefing *const br, const ch
 	br->background_name = fname2a;
 	const auto fname2 = fname2a.data();
 
-	pcx_result pcx_error;
 	if ((!d_stricmp(fname2, "brief02.pcx") || !d_stricmp(fname2, "brief02h.pcx")) && cheats.baldguy &&
-		bald_guy_load("btexture.xxx", br->background, gr_palette) == pcx_result::success)
+		std::holds_alternative<std::monostate>(bald_guy_load("btexture.xxx", br->background, gr_palette)))
 	{
 	}
-	else if ((pcx_error = pcx_read_bitmap_or_default(fname2, br->background, gr_palette)) != pcx_result::success)
+	else switch (const auto read_result{pcx_read_bitmap_or_default(fname2, br->background, gr_palette)}; read_result.index())
 	{
-		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, fname2, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
+		default:	// `default` is unreachable; all indexes are handled explicitly
+			static_assert(std::variant_size_v<decltype(read_result)> == 3);
+			break;
+		case 0:
+			[[likely]];
+			break;
+		case 1:
+			con_printf(CON_URGENT, "%s:%u: failed to load briefing background \"%s\": PhysFS error: %s", __FILE__, __LINE__, fname2, PHYSFS_getErrorByCode(*std::get_if<1>(&read_result)));
+			break;
+		case 2:
+			con_printf(CON_URGENT, "%s:%u: failed to load briefing background \"%s\": PCX error: %s", __FILE__, __LINE__, fname2, pcx_errormsg(*std::get_if<2>(&read_result)));
+			break;
 	}
 
 	// Hack: Make sure black parts of robot are shown black
@@ -1563,11 +1583,20 @@ static int load_briefing_screen(grs_canvas &canvas, briefing *const br, const ch
 		strncpy(bndata, fname, br->background_name.size() - 1);
 	}
 
-	pcx_result pcx_error;
-	if ((pcx_error = pcx_read_bitmap_or_default(fname, br->background, gr_palette)) != pcx_result::success)
+	switch (const auto read_result{pcx_read_bitmap_or_default(fname, br->background, gr_palette)}; read_result.index())
 	{
-		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, fname, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
-		return 0;
+		default:	// `default` is unreachable; all indexes are handled explicitly
+			static_assert(std::variant_size_v<decltype(read_result)> == 3);
+			break;
+		case 0:
+			[[likely]];
+			break;
+		case 1:
+			con_printf(CON_URGENT, "%s:%u: failed to load briefing background \"%s\": PhysFS error: %s", __FILE__, __LINE__, fname, PHYSFS_getErrorByCode(*std::get_if<1>(&read_result)));
+			break;
+		case 2:
+			con_printf(CON_URGENT, "%s:%u: failed to load briefing background \"%s\": PCX error: %s", __FILE__, __LINE__, fname, pcx_errormsg(*std::get_if<2>(&read_result)));
+			break;
 	}
 	show_fullscr(canvas, br->background);
 	if (EMULATING_D1 && !d_stricmp(fname, "brief03.pcx")) // HACK, FIXME: D1 missions should use their own palette (PALETTE.256), but texture replacements not complete

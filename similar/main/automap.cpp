@@ -1354,12 +1354,23 @@ void do_automap()
 
 	// ZICO - code from above to show frame in OGL correctly. Redundant, but better readable.
 	// KREATOR - Now applies to all platforms so double buffering is supported
+	const auto pcx_path{MAP_BACKGROUND_FILENAME};
+	switch (const auto read_result{pcx_read_bitmap_or_default(pcx_path, am->automap_background, pal)}; read_result.index())
 	{
-		const auto pcx_error{pcx_read_bitmap_or_default(MAP_BACKGROUND_FILENAME, am->automap_background, pal)};
-		if (pcx_error != pcx_result::success)
-			con_printf(CON_URGENT, DXX_STRINGIZE_FL(__FILE__, __LINE__, "automap: File %s - PCX error: %s"), MAP_BACKGROUND_FILENAME, pcx_errormsg(pcx_error));
-		gr_remap_bitmap_good(am->automap_background, pal, -1, -1);
+		default:	// `default` is unreachable; all indexes are handled explicitly
+			static_assert(std::variant_size_v<decltype(read_result)> == 3);
+			break;
+		case 0:
+			[[likely]];
+			break;
+		case 1:
+			con_printf(CON_URGENT, "%s:%u: failed to load automap background \"%s\": PhysFS error: %s", __FILE__, __LINE__, pcx_path, PHYSFS_getErrorByCode(*std::get_if<1>(&read_result)));
+			break;
+		case 2:
+			con_printf(CON_URGENT, "%s:%u: failed to load automap background \"%s\": PCX error: %s", __FILE__, __LINE__, pcx_path, pcx_errormsg(*std::get_if<2>(&read_result)));
+			break;
 	}
+	gr_remap_bitmap_good(am->automap_background, pal, -1, -1);
 	init_automap_subcanvas(am->automap_view, grd_curscreen->sc_canvas);
 
 	gr_palette_load( gr_palette );

@@ -24,6 +24,7 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #include <span>
 #include <utility>
+#include <variant>
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -80,36 +81,31 @@ struct PCXHeader
 #endif
 
 #if DXX_USE_SDLIMAGE
+using load_physfs_result = std::variant<unique_span<uint8_t>, PHYSFS_ErrorCode, pcx_result>;
+
+[[nodiscard]]
 static auto load_physfs_blob(const char *const filename)
 {
-	unique_span<uint8_t> result;
-	if (RAIIPHYSFS_File file{PHYSFS_openRead(filename)}; !file)
+	RAIIPHYSFS_File file{PHYSFS_openRead(filename)};
+	if (file) [[likely]]
 	{
-		[[unlikely]];
-		con_printf(CON_VERBOSE, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+		if (const auto fsize{PHYSFS_fileLength(file)}; fsize != PHYSFS_sint64{-1}) [[likely]]
+		{
+			if (std::cmp_greater(fsize, 0x100000u)) [[unlikely]]
+				return load_physfs_result{pcx_result::error_file_too_large};
+			load_physfs_result result{std::in_place_type<unique_span<uint8_t>>, static_cast<std::size_t>(fsize)};
+			auto &us{*std::get_if<unique_span<uint8_t>>(&result)};
+			if (std::cmp_equal(PHYSFSX_readBytes(file, us.get(), fsize), fsize)) [[likely]]
+				return result;
+		}
 	}
-	else if (const std::size_t fsize = PHYSFS_fileLength(file); fsize > 0x100000u)
-	{
-		[[unlikely]];
-		con_printf(CON_VERBOSE, "%s:%u: file too large \"%s\"", __FILE__, __LINE__, filename);
-	}
-	else if (!std::cmp_equal(PHYSFSX_readBytes(file, (result = {fsize}).get(), fsize), fsize))
-	{
-		[[unlikely]];
-		result.reset();
-		con_printf(CON_VERBOSE, "%s:%u: failed to read \"%s\"", __FILE__, __LINE__, filename);
-	}
-	return result;
+	return load_physfs_result{std::in_place_type<PHYSFS_ErrorCode>, PHYSFS_getLastErrorCode()};
 }
 
-static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette, RWops_ptr rw)
+static pcx_read_result pcx_build_bitmap_from_SDL_surface(grs_main_bitmap &bmp, palette_array_t &palette, RAII_SDL_Surface surface)
 {
-	RAII_SDL_Surface surface(IMG_LoadPCX_RW(rw.get()));
 	if (!surface.surface)
-	{
-		con_printf(CON_NORMAL, "%s:%u: failed to create surface from \"%s\"", __FILE__, __LINE__, filename);
-		return pcx_result::error_opening;
-	}
+		return pcx_result::error_load_surface;
 	const auto &s = *surface.surface.get();
 	const auto fmt{s.format};
 	if (!fmt || fmt->BitsPerPixel != 8)
@@ -144,7 +140,13 @@ static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &b
 			};
 		}
 	);
-	return pcx_result::success;
+	return std::monostate{};
+}
+
+static RAII_SDL_Surface pcx_build_SDL_surface_from_pcx_bytes(unique_span<uint8_t> pcxbytes)
+{
+	RWops_ptr rw{SDL_RWFromConstMem(pcxbytes.get(), pcxbytes.size())};
+	return RAII_SDL_Surface{IMG_LoadPCX_RW(rw.get())};
 }
 #endif
 
@@ -191,32 +193,45 @@ namespace {
 #if DXX_USE_SDLIMAGE
 static auto load_decoded_physfs_blob(const char *const filename)
 {
-	unique_span<uint8_t> decoded_buffer;
-	auto encoded_blob{load_physfs_blob(filename)};
-	const auto b{encoded_blob.get()};
-	if (!b)
-		return decoded_buffer;
-	const std::size_t data_size = encoded_blob.size() - 1;
+	auto blob{load_physfs_blob(filename)};
+	const auto encoded_blob{std::get_if<unique_span<uint8_t>>(&blob)};
+	if (!encoded_blob) [[unlikely]]
+		/* Any other alternative is an error code, so skip the transform step. */
+		return blob;
+	const std::size_t encoded_size{encoded_blob->size()};
+	if (!encoded_size) [[unlikely]]
+		/* Empty file cannot be processed. */
+		return load_physfs_result{pcx_result::error_empty_file};
+	const std::size_t data_size = encoded_size - 1u;
+	const auto b{encoded_blob->get()};
 	auto &&transform_predicate{[xor_value = b[data_size]](const uint8_t c) mutable {
 		return c ^ --xor_value;
 	}};
-	decoded_buffer = {data_size};
+	unique_span<uint8_t> decoded_buffer{data_size};
 	std::transform(std::make_reverse_iterator(std::next(b, data_size)), std::make_reverse_iterator(b), decoded_buffer.get(), transform_predicate);
-	return decoded_buffer;
+	*encoded_blob = std::move(decoded_buffer);
+	return blob;
 }
 #endif
 
 }
 
-pcx_result bald_guy_load(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
+pcx_read_result bald_guy_load(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 #if DXX_USE_SDLIMAGE
-	const auto &&bguy_data{load_decoded_physfs_blob(filename)};
-	const auto b{bguy_data.get()};
-	if (!b)
-		return pcx_result::error_opening;
-
-	return pcx_read_bitmap(filename, bmp, palette, RWops_ptr{SDL_RWFromConstMem(b, bguy_data.size())});
+	switch (auto blob{load_decoded_physfs_blob(filename)}; blob.index())
+	{
+		case 0:
+			[[likely]];
+			return pcx_build_bitmap_from_SDL_surface(bmp, palette, pcx_build_SDL_surface_from_pcx_bytes(std::move(*std::get_if<0>(&blob))));
+		case 1:
+			return pcx_read_result{std::in_place_index<1>, *std::get_if<1>(&blob)};
+		case 2:
+			return pcx_read_result{std::in_place_index<2>, *std::get_if<2>(&blob)};
+		default:
+			static_assert(std::variant_size_v<decltype(blob)> == 3);
+			std::unreachable();
+	}
 #else
 	return pcx_support_not_compiled(filename, bmp, palette);
 #endif
@@ -229,18 +244,35 @@ namespace dcx {
 
 namespace {
 
-pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
+/* Open a PhysFS file `filename`, parse it as a PCX, and write the result to
+ * `bmp` and `palette`.
+ * On success:
+ * - `bmp` is initialized with the PCX image
+ * - `palette` is initialized with the PCX palette
+ * - return value variant has `std::monostate` type active
+ * On failure:
+ * - `bmp` is not modified
+ * - `palette` is not modified
+ * - return value variant has `pcx_result` or `PHYSFS_ErrorCode` type active,
+ *   depending on the type of failure
+ */
+[[nodiscard]]
+pcx_read_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 #if DXX_USE_SDLIMAGE
-	auto blob{load_physfs_blob(filename)};
-	const auto b{blob.get()};
-	if (!b)
+	switch (auto blob{load_physfs_blob(filename)}; blob.index())
 	{
-		[[unlikely]];
-		con_printf(CON_NORMAL, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-		return pcx_result::error_opening;
+		case 0:
+			[[likely]];
+			return pcx_build_bitmap_from_SDL_surface(bmp, palette, pcx_build_SDL_surface_from_pcx_bytes(std::move(*std::get_if<0>(&blob))));
+		case 1:
+			return pcx_read_result{std::in_place_index<1>, *std::get_if<1>(&blob)};
+		case 2:
+			return pcx_read_result{std::in_place_index<2>, *std::get_if<2>(&blob)};
+		default:
+			static_assert(std::variant_size_v<decltype(blob)> == 3);
+			std::unreachable();
 	}
-	return pcx_read_bitmap(filename, bmp, palette, RWops_ptr{SDL_RWFromConstMem(b, blob.size())});
 #else
 	return pcx_support_not_compiled(filename, bmp, palette);
 #endif
@@ -248,10 +280,10 @@ pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, pal
 
 }
 
-pcx_result pcx_read_bitmap_or_default(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
+pcx_read_result pcx_read_bitmap_or_default(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 	const auto r = pcx_read_bitmap(filename, bmp, palette);
-	if (r != pcx_result::success)
+	if (!std::holds_alternative<std::monostate>(r))
 		pcx_read_blank(bmp, palette);
 	return r;
 }
@@ -379,12 +411,15 @@ int pcx_encode_byte(ubyte byt, ubyte cnt, PHYSFS_File *fid)
 //text for error messges
 constexpr char pcx_error_messages[] = {
 	"No error.\0"
-	"Error opening file.\0"
+	"Failed to parse PCX.\0"
+	"File too big.\0"
 	"Unsupported PCX version.\0"
 	"Could not find palette information.\0"
 	"Image dimensions too large.\0"
+	/* if DXX_BUILD_DESCENT == 1 */
+	"File too short.\0"
+	/* endif */
 };
-
 
 //function to return pointer to error message
 const char *pcx_errormsg(const pcx_result r)

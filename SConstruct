@@ -547,6 +547,25 @@ struct %(N)s
 	}
 };
 '''),
+		Cxx23RequiredFeature('std::unreachable', '''
+#include <utility>
+
+void f_%(N)s(int);
+void f_%(N)s(int i)
+{
+	switch (i)
+	{
+		case 0:
+		case 1:
+			break;
+		default:
+			std::unreachable();
+	}
+}
+''',
+'''
+	f_%(N)s(1);
+'''),
 		# As of this writing, <gcc-12 is already unsupported, but some
 		# platforms, such as Ubuntu 22.04, still try to use gcc-11 by default.
 		# Use this test both to verify that Class Template Argument Deduction
@@ -739,6 +758,19 @@ static int f_%(N)s()
 '''
 	auto i_%(N)s = f_%(N)s();
 	(void)i_%(N)s;
+'''),
+		Cxx17RequiredFeature('std::variant', '''
+#include <variant>
+
+static std::variant<std::monostate, int> f_%(N)s(int i)
+{
+	if (i)
+		return i;
+	return std::monostate{};
+}
+''', '''
+	f_%(N)s(0);
+	f_%(N)s(1);
 '''),
 		Cxx14RequiredFeature('template variables', '''
 template <unsigned U_%(N)s>

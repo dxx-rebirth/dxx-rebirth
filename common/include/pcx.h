@@ -24,13 +24,12 @@ COPYRIGHT 1993-1998 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 
 #pragma once
 
+#include <variant>
 #include "pstypes.h"
 #include "dxxsconf.h"
 #include "dsx-ns.h"
 #include "fwd-gr.h"
-#if !DXX_USE_OGL && DXX_USE_SCREENSHOT_FORMAT_LEGACY
 #include <physfs.h>
-#endif
 
 namespace dcx {
 struct palette_array_t;
@@ -38,17 +37,28 @@ struct palette_array_t;
 enum class pcx_result
 {
 	success,
-	error_opening,
+	error_load_surface,
+	error_file_too_large,
 	error_wrong_version,
 	error_no_palette,
 	error_memory,
+	/* if DXX_BUILD_DESCENT == 1 */
+	error_empty_file,
+	/* endif */
 };
 
-// Reads filename into bitmap bmp, and fills in palette.  If bmp->bm_data==NULL,
-// then bmp->bm_data is allocated and the w,h are filled.
-// If palette==NULL the palette isn't read in.  Returns error code.
+using pcx_read_result = std::variant<std::monostate, PHYSFS_ErrorCode, pcx_result>;
 
-pcx_result pcx_read_bitmap_or_default(const char * filename, grs_main_bitmap &bmp, palette_array_t &palette);
+/* Call `pcx_read_bitmap` and return its `pcx_read_result`.
+ * - If `pcx_read_bitmap` succeeds, then same post-conditions as `pcx_read_bitmap`.
+ * - If `pcx_read_bitmap` fails, then `bmp` and `palette` are initialized to be
+ *   a 640x480 black image with a white border.  This allows callers to show
+ *   the bitmap unconditionally and have a well-defined, though basic, image.
+ *   The return value reports the failure from `pcx_read_bitmap`, since some
+ *   callers may want to report the failure to load the intended PCX, then fall
+ *   back to the built-in image.
+ */
+pcx_read_result pcx_read_bitmap_or_default(const char * filename, grs_main_bitmap &bmp, palette_array_t &palette);
 
 // Writes the bitmap bmp to filename, using palette. Returns error code.
 
@@ -64,7 +74,8 @@ const char *pcx_errormsg(pcx_result error_number);
 #if DXX_BUILD_DESCENT == 1
 namespace dsx {
 // Load bitmap for little-known 'baldguy' cheat.
-pcx_result bald_guy_load(const char *filename, grs_main_bitmap &bmp, palette_array_t &palette);
+[[nodiscard]]
+pcx_read_result bald_guy_load(const char *filename, grs_main_bitmap &bmp, palette_array_t &palette);
 }
 #endif
 #endif
