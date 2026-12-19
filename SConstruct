@@ -2367,11 +2367,11 @@ using namespace B;
 		# First test all the features at once.  If all work, then done.
 		# If any fail, then the configure run will stop.
 		_Compile = self.Compile
-		if _Compile(context, text=_features.text, main=_features.main, msg='for required C++11, C++14, C++17, C++20 standard features'):
+		if _Compile(context, text=_features.text, main=_features.main, msg='for required C++ standard features'):
 			return
 		# Some failed.  Run each test separately and report to the user
 		# which ones failed.
-		failures = tuple(f.name for f in _features.features if not _Compile(context, text=f.text, main=f.main, msg=f'for C++{f.std} {f.name}'))
+		failures = tuple(f'C++{f.std} {f.name}' for f in _features.features if not _Compile(context, text=f.text, main=f.main, msg=f'for C++{f.std} {f.name}'))
 		raise SCons.Errors.StopError((f'C++ compiler does not support {", ".join(failures)}.'
 		) if failures else 'C++ compiler supports each feature individually, but not all of them together.  Please report this as a bug in the Rebirth configure script.')
 
