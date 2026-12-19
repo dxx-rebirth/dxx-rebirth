@@ -108,21 +108,21 @@ static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &b
 	if (!surface.surface)
 	{
 		con_printf(CON_NORMAL, "%s:%u: failed to create surface from \"%s\"", __FILE__, __LINE__, filename);
-		return pcx_result::ERROR_OPENING;
+		return pcx_result::error_opening;
 	}
 	const auto &s = *surface.surface.get();
 	const auto fmt{s.format};
 	if (!fmt || fmt->BitsPerPixel != 8)
-		return pcx_result::ERROR_WRONG_VERSION;
+		return pcx_result::error_wrong_version;
 	const auto fpal = fmt->palette;
 	if (!fpal || !std::cmp_equal(fpal->ncolors, palette.size()))
-		return pcx_result::ERROR_NO_PALETTE;
+		return pcx_result::error_no_palette;
 	const unsigned xsize = s.w;
 	const unsigned ysize = s.h;
 	if (xsize > 3840)
-		return pcx_result::ERROR_MEMORY;
+		return pcx_result::error_memory;
 	if (ysize > 2400)
-		return pcx_result::ERROR_MEMORY;
+		return pcx_result::error_memory;
 	/* The rows of the surface are `pitch` bytes apart.  SDL aligns the
 	 * pitch, so it is larger than the width when the width is not a
 	 * multiple of 4.
@@ -144,7 +144,7 @@ static pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &b
 			};
 		}
 	);
-	return pcx_result::SUCCESS;
+	return pcx_result::success;
 }
 #endif
 
@@ -168,7 +168,7 @@ static pcx_result pcx_read_blank(grs_main_bitmap &bmp, palette_array_t &palette)
 	}
 	palette = {};
 	palette[border] = {63, 63, 63};
-	return pcx_result::SUCCESS;
+	return pcx_result::success;
 }
 
 #if !DXX_USE_SDLIMAGE
@@ -214,7 +214,7 @@ pcx_result bald_guy_load(const char *const filename, grs_main_bitmap &bmp, palet
 	const auto &&bguy_data{load_decoded_physfs_blob(filename)};
 	const auto b{bguy_data.get()};
 	if (!b)
-		return pcx_result::ERROR_OPENING;
+		return pcx_result::error_opening;
 
 	return pcx_read_bitmap(filename, bmp, palette, RWops_ptr{SDL_RWFromConstMem(b, bguy_data.size())});
 #else
@@ -236,7 +236,7 @@ pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, pal
 	{
 		[[unlikely]];
 		con_printf(CON_NORMAL, "%s:%u: failed to open \"%s\": %s", __FILE__, __LINE__, filename, PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
-		return pcx_result::ERROR_OPENING;
+		return pcx_result::error_opening;
 	}
 	return pcx_read_bitmap(filename, bmp, palette, RWops_ptr{SDL_RWFromConstMem(b, blob.size())});
 #else
@@ -247,7 +247,7 @@ pcx_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, pal
 pcx_result pcx_read_bitmap_or_default(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 	const auto r = pcx_read_bitmap(filename, bmp, palette);
-	if (r != pcx_result::SUCCESS)
+	if (r != pcx_result::success)
 		pcx_read_blank(bmp, palette);
 	return r;
 }
@@ -376,11 +376,9 @@ int pcx_encode_byte(ubyte byt, ubyte cnt, PHYSFS_File *fid)
 constexpr char pcx_error_messages[] = {
 	"No error.\0"
 	"Error opening file.\0"
-	"Could not read PCX header.\0"
 	"Unsupported PCX version.\0"
-	"Error reading data.\0"
 	"Could not find palette information.\0"
-	"Error writing data.\0"
+	"Image dimensions too large.\0"
 };
 
 

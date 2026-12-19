@@ -37,14 +37,11 @@ struct palette_array_t;
 
 enum class pcx_result
 {
-	SUCCESS = 0,
-	ERROR_OPENING = 1,
-	ERROR_NO_HEADER = 2,
-	ERROR_WRONG_VERSION = 3,
-	ERROR_READING = 4,
-	ERROR_NO_PALETTE = 5,
-	ERROR_WRITING = 6,
-	ERROR_MEMORY = 7
+	success,
+	error_opening,
+	error_wrong_version,
+	error_no_palette,
+	error_memory,
 };
 
 // Reads filename into bitmap bmp, and fills in palette.  If bmp->bm_data==NULL,

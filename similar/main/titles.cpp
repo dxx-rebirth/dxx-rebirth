@@ -227,7 +227,7 @@ static void show_title_screen(const char *filename)
 	ts->timer = timer_query() + i2f(3);
 #endif
 	const auto pcx_error = pcx_read_bitmap_or_default(filename, ts->title_bm, gr_palette);
-	if (pcx_error != pcx_result::SUCCESS)
+	if (pcx_error != pcx_result::success)
 	{
 		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, filename, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
 	}
@@ -1511,10 +1511,10 @@ static int load_briefing_screen(grs_canvas &canvas, briefing *const br, const ch
 
 	pcx_result pcx_error;
 	if ((!d_stricmp(fname2, "brief02.pcx") || !d_stricmp(fname2, "brief02h.pcx")) && cheats.baldguy &&
-		bald_guy_load("btexture.xxx", br->background, gr_palette) == pcx_result::SUCCESS)
+		bald_guy_load("btexture.xxx", br->background, gr_palette) == pcx_result::success)
 	{
 	}
-	else if ((pcx_error = pcx_read_bitmap_or_default(fname2, br->background, gr_palette)) != pcx_result::SUCCESS)
+	else if ((pcx_error = pcx_read_bitmap_or_default(fname2, br->background, gr_palette)) != pcx_result::success)
 	{
 		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, fname2, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
 	}
@@ -1564,7 +1564,7 @@ static int load_briefing_screen(grs_canvas &canvas, briefing *const br, const ch
 	}
 
 	pcx_result pcx_error;
-	if ((pcx_error = pcx_read_bitmap_or_default(fname, br->background, gr_palette)) != pcx_result::SUCCESS)
+	if ((pcx_error = pcx_read_bitmap_or_default(fname, br->background, gr_palette)) != pcx_result::success)
 	{
 		con_printf(CON_URGENT, "%s:%u: error: loading briefing screen <%s> failed: PCX load error: %s (%u)", __FILE__, __LINE__, fname, pcx_errormsg(pcx_error), static_cast<unsigned>(pcx_error));
 		return 0;
