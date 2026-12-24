@@ -1904,13 +1904,19 @@ static void multi_do_player_deres(const d_robot_info_array &Robot_info, object_a
 /*
  * Process can compute a kill. If I am a Client this might be my own one (see multi_send_kill()) but with more specific data so I can compute my kill correctly.
  */
-static void multi_do_kill_host(object_array &Objects, const playernum_t pnum, const multiplayer_rspan<multiplayer_command_t::MULTI_KILL_HOST> buf)
+static void multi_do_kill_host(object_array &Objects, const multiplayer_rspan<multiplayer_command_t::MULTI_KILL_HOST> buf)
 {
 	std::size_t count{1};
 
 	if (multi_i_am_master())
 		return;
-	const auto killed = vcplayerptr(pnum)->objnum;
+	/* The host relays the kills of its clients, so the sender of this packet
+	 * is not always the player who died.  That player is named in buf[1].
+	 */
+	const playernum_t killed_pnum{buf[1]};
+	if (killed_pnum >= N_players)
+		return;
+	const auto killed = vcplayerptr(killed_pnum)->objnum;
 	count += 1;
 	objnum_t killer{GET_INTEL_SHORT(&buf[count])};
 	if (killer > 0)
@@ -2852,7 +2858,10 @@ void multi_send_kill(const vmobjptridx_t objnum)
 	{
 		new(&multibuf.c) multi_command<multiplayer_command_t::MULTI_KILL_CLIENT>();
 	}
-	/* Obsolete - reclaim player number field on next multiplayer protocol version bump */
+	/* MULTI_KILL_HOST needs the player number: the host copies this field from
+	 * a client's MULTI_KILL_CLIENT when it relays the kill, and the receivers
+	 * read from it which player died.
+	 */
 	multibuf.h[1] = Player_num;
 	multibuf.h[4] = remote_owner;
 	PUT_INTEL_SHORT(&multibuf.h[2], remote_objnum);
@@ -6021,7 +6030,7 @@ static void multi_process_data(const d_level_shared_robot_info_state &LevelShare
 			multi_do_gmode_update(multi_subspan_first<multiplayer_command_t::MULTI_GMODE_UPDATE>(data));
 			break;
 		case multiplayer_command_t::MULTI_KILL_HOST:
-			multi_do_kill_host(Objects, pnum, multi_subspan_first<multiplayer_command_t::MULTI_KILL_HOST>(data));
+			multi_do_kill_host(Objects, multi_subspan_first<multiplayer_command_t::MULTI_KILL_HOST>(data));
 			break;
 		case multiplayer_command_t::MULTI_KILL_CLIENT:
 			multi_do_kill_client(Objects, pnum, multi_subspan_first<multiplayer_command_t::MULTI_KILL_CLIENT>(data));
