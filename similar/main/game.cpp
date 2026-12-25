@@ -335,7 +335,11 @@ void init_cockpit()
 			break;
 
 		case cockpit_mode_t::status_bar:
-			game_init_render_sub_buffers(canvas, 0, 0, SWIDTH, (HIRESMODE?(SHEIGHT*2)/2.6:(SHEIGHT*2)/2.72));
+			{
+				/* A shrunken status bar is drawn over the 3D view. */
+				const auto layout{get_status_bar_layout()};
+				game_init_render_sub_buffers(canvas, 0, 0, SWIDTH, layout.stretched ? layout.bar_top : SHEIGHT);
+			}
 			break;
 
 		case cockpit_mode_t::letterbox:	{

@@ -55,6 +55,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "newmenu.h"
 #include "scores.h"
 #include "playsave.h"
+#include "gauges.h"
 #include "kconfig.h"
 #include "credits.h"
 #include "polyobj.h"
@@ -1925,6 +1926,14 @@ static void reticle_config()
 	(void)menu;
 }
 
+#if DXX_USE_OGL
+#define DXX_STATUS_BAR_SIZE_MENU(VERB)	\
+	DXX_MENUITEM(VERB, SLIDER, "Status bar size", opt_statusbar_size, PlayerCfg.StatusBarSize, 0, status_bar_size_max)	\
+
+#else
+#define DXX_STATUS_BAR_SIZE_MENU(VERB)
+#endif
+
 struct hud_style_config_menu_items
 {
 #define DXX_HUD_STYLE_MENU(VERB)	\
@@ -1932,6 +1941,7 @@ struct hud_style_config_menu_items
 	DXX_MENUITEM(VERB, RADIO, "Cockpit", opt_viewstyle_cockpit, PlayerCfg.CockpitMode[1] == cockpit_mode_t::full_cockpit, optgrp_viewstyle)	\
 	DXX_MENUITEM(VERB, RADIO, "Status bar", opt_viewstyle_bar, PlayerCfg.CockpitMode[1] == cockpit_mode_t::status_bar, optgrp_viewstyle)	\
 	DXX_MENUITEM(VERB, RADIO, "Full screen", opt_viewstyle_fullscreen, PlayerCfg.CockpitMode[1] == cockpit_mode_t::full_screen, optgrp_viewstyle)	\
+	DXX_STATUS_BAR_SIZE_MENU(VERB)	\
 	DXX_MENUITEM(VERB, TEXT, "HUD style:", opt_hudstyle_label)	\
 	DXX_MENUITEM(VERB, RADIO, "Standard", opt_hudstyle_standard, PlayerCfg.HudMode == HudType::Standard, optgrp_hudstyle)	\
 	DXX_MENUITEM(VERB, RADIO, "Alternate #1", opt_hudstyle_alt1, PlayerCfg.HudMode == HudType::Alternate1, optgrp_hudstyle)	\
@@ -1973,6 +1983,9 @@ window_event_result hud_style_config_menu::event_handler(const d_event &event)
 				: m[opt_viewstyle_bar].value
 					? cockpit_mode_t::status_bar
 					: cockpit_mode_t::full_screen;
+#if DXX_USE_OGL
+			PlayerCfg.StatusBarSize = m[opt_statusbar_size].value;
+#endif
 			select_cockpit(new_mode);
 			PlayerCfg.CockpitMode[0] = new_mode;
 			PlayerCfg.HudMode = m[opt_hudstyle_standard].value
