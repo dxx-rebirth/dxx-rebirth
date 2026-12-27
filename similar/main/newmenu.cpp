@@ -292,7 +292,9 @@ void nm_draw_background(grs_canvas &canvas, int x1, int y1, int x2, int y2)
 	gr_palette_load( gr_palette );
 	{
 		const auto &&tmp = gr_create_sub_canvas(canvas, x1, y1, w, h);
+#if DXX_USE_OGL
 		show_fullscr(*tmp, nm_background, false); // show so we load all necessary data for the sub-bitmap
+#endif
 	if (!init_sub && ((nm_background_sub->bm_w != w*((static_cast<float>(nm_background.bm_w))/SWIDTH)) || (nm_background_sub->bm_h != h*((static_cast<float>(nm_background.bm_h))/SHEIGHT))))
 	{
 		init_sub=1;
