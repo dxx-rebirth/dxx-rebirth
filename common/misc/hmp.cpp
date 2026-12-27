@@ -79,6 +79,7 @@ hmp_open_result hmp_open(const char *const filename)
 	unsigned num_tracks;
 	if (PHYSFSX_readBytes(fp, &num_tracks, 4) != 4)
 		return physfs_error(hmp_open_error::physfs_read_tracks);
+	num_tracks = INTEL_INT(num_tracks);
 
 	if ((num_tracks < 1) || (num_tracks > HMP_TRACKS))
 		return data_error(hmp_open_error::track_count);
@@ -103,7 +104,7 @@ hmp_open_result hmp_open(const char *const filename)
 		if (constexpr std::size_t buffer_size{std::size(tdata) * sizeof(tdata[0])}; PHYSFSX_readBytes(fp, std::data(tdata), buffer_size) != buffer_size)
 			return physfs_error(hmp_open_error::physfs_read_track_length);
 
-		int data{tdata[1]};
+		int data = INTEL_INT(tdata[1]);
 		data -= 12;
 		i.len = data;
 		i.data = std::make_unique<uint8_t[]>(data);
