@@ -525,6 +525,11 @@ void load_sound_bytes_from_file(const NamedPHYSFS_File fp
 		 */
 		if (d.must_free_buffer())
 			continue;
+		/* The placeholder sound keeps its own data; its offset points far past
+		 * the end of the sound file.
+		 */
+		if (d.offset == game_sound_offset{INT_MAX})
+			continue;
 		if (piggy_is_needed(i))
 		{
 			const auto current_sound_offset{d.offset};
