@@ -84,8 +84,7 @@ static void relFar(int i, int sign, int *x, int *y)
    pDest and pSrc are both g_width bytes wide */
 static void copyFrame(const std::size_t width, uint8_t *pDest, const uint8_t *pSrc)
 {
-	range_for (const int i, xrange(8u))
-	{
+	range_for (const int i, xrange(0, 8)) {
 		(void)i;
 		std::copy_n(pSrc, 8, pDest);
 		std::advance(pDest, width);
@@ -159,8 +158,7 @@ static void patternQuadrant4Pixels(const std::size_t width, unsigned char *pFram
 	int shift{0};
 	unsigned long pat = (pat3 << 24) | (pat2 << 16) | (pat1 << 8) | pat0;
 
-	range_for (const int i, xrange(16u))
-	{
+	range_for (const int i, xrange(0, 16)) {
 		pFrame[i & 3] = {p[(pat & mask) >> shift]};
 
 		if ((i&3) == 3)
@@ -205,10 +203,8 @@ static void patternQuadrant2Pixels(const std::size_t width, unsigned char *pFram
 {
 	uint16_t mask{0x0001};
 	const uint16_t pat = (pat1 << 8) | pat0;
-	range_for (const int i, xrange(4u))
-	{
-		range_for (const int j, xrange(4u))
-		{
+	range_for (const int i, xrange(0, 4)) {
+		range_for (const int j, xrange(0, 4)) {
 			pFrame[j + i * width] = {p[(pat & mask) ? 1 : 0]};
 			mask <<= 1;
 		}
@@ -315,8 +311,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		   Note that if you've reached the end of a row, this means going on
 		   to the next row.
 		*/
-		range_for (const int i, xrange(2u))
-		{
+		range_for (const int i, xrange(0, 2)) {
 			(void)i;
 			*pFrame += 16;
 			if (std::cmp_equal(++*curXb, width >> 3))
@@ -398,8 +393,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		p[1] = *(*pData)++;
 		if (p[0] <= p[1])
 		{
-			range_for (const int i, xrange(8u))
-			{
+			range_for (const int i, xrange(0, 8)) {
 				(void)i;
 				patternRow2Pixels(*pFrame, *(*pData)++, p);
 				*pFrame += width;
@@ -408,8 +402,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		else
 		{
 			const auto width2 = 2 * width;
-			range_for (const int i, xrange(2u))
-			{
+			range_for (const int i, xrange(0, 2)) {
 				(void)i;
 				patternRow2Pixels2(width, *pFrame, *(*pData) & 0xf, p);
 				*pFrame += width2;
@@ -512,8 +505,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		if ( (*pData)[0] <= (*pData)[1])
 		{
 			// four quadrant case
-			range_for (const int i, xrange(4u))
-			{
+			range_for (const int i, xrange(0, 4)) {
 				p[0] = *(*pData)++;
 				p[1] = *(*pData)++;
 				pat[0] = *(*pData)++;
@@ -530,8 +522,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		else if ( (*pData)[6] <= (*pData)[7])
 		{
 			// split horizontal
-			range_for (const int i, xrange(4u))
-			{
+			range_for (const int i, xrange(0, 4)) {
 				if ((i & 1) == 0)
 				{
 					p[0] = *(*pData)++;
@@ -550,8 +541,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		else
 		{
 			// split vertical
-			range_for (const int i, xrange(8u))
-			{
+			range_for (const int i, xrange(0, 8)) {
 				if ((i & 3) == 0)
 				{
 					p[0] = *(*pData)++;
@@ -599,8 +589,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 				p[2] = *(*pData)++;
 				p[3] = *(*pData)++;
 
-				range_for (const int i, xrange(8u))
-				{
+				range_for (const int i, xrange(0, 8)) {
 					(void)i;
 					pat[0] = *(*pData)++;
 					pat[1] = *(*pData)++;
@@ -637,8 +626,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 				p[2] = *(*pData)++;
 				p[3] = *(*pData)++;
 
-				range_for (const int i, xrange(8u))
-				{
+				range_for (const int i, xrange(0, 8)) {
 					(void)i;
 					pat[0] = *(*pData)++;
 					patternRow4Pixels2x1(*pFrame, pat[0], p);
@@ -653,8 +641,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 				p[2] = *(*pData)++;
 				p[3] = *(*pData)++;
 
-				range_for (const int i, xrange(4u))
-				{
+				range_for (const int i, xrange(0, 4)) {
 					(void)i;
 					pat[0] = *(*pData)++;
 					pat[1] = *(*pData)++;
@@ -704,8 +691,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		*/
 		if ( (*pData)[0] <= (*pData)[1])
 		{
-			range_for (const int i, xrange(4u))
-			{
+			range_for (const int i, xrange(0, 4)) {
 				p[0] = *(*pData)++;
 				p[1] = *(*pData)++;
 				p[2] = *(*pData)++;
@@ -728,8 +714,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 			if ( (*pData)[12] <= (*pData)[13])
 			{
 				// split vertical
-				range_for (const int i, xrange(4u))
-				{
+				range_for (const int i, xrange(0, 4)) {
 					if ((i&1) == 0)
 					{
 						p[0] = *(*pData)++;
@@ -754,8 +739,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 			else
 			{
 				// split horizontal
-				range_for (const int i, xrange(8u))
-				{
+				range_for (const int i, xrange(0, 8)) {
 					if ((i&3) == 0)
 					{
 						p[0] = *(*pData)++;
@@ -780,8 +764,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		   bytes of pixel data.  1 byte for each pixel, and in the standard
 		   order (l->r, t->b).
 		*/
-		range_for (const int i, xrange(8u))
-		{
+		range_for (const int i, xrange(0, 8)) {
 			(void)i;
 			std::copy_n(*pData, 8, *pFrame);
 			*pFrame += width;
@@ -796,14 +779,11 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		   bytes of pixel data.  1 byte for each block of 2x2 pixels, and in
 		   the standard order (l->r, t->b).
 		*/
-		range_for (const int i, xrange(4u))
-		{
+		range_for (const int i, xrange(0, 4)) {
 			(void)i;
-			range_for (const int j, xrange(2u))
-			{
+			range_for (const int j, xrange(0, 2)) {
 				(void)j;
-				range_for (const int k, xrange(4u))
-				{
+				range_for (const int k, xrange(0, 4)) {
 					(*pFrame)[2 * k]   = {(*pData)[k]};
 					(*pFrame)[2 * k + 1] = {(*pData)[k]};
 				}
@@ -820,13 +800,10 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		   bytes of pixel data.  1 byte for each block of 4x4 pixels, and in
 		   the standard order (l->r, t->b).
 		*/
-		range_for (const int i, xrange(2u))
-		{
+		range_for (const int i, xrange(0, 2)) {
 			(void)i;
-			range_for (const int j, xrange(4u))
-			{
-				range_for (const int k, xrange(4u))
-				{
+			range_for (const int j, xrange(0, 4)) {
+				range_for (const int k, xrange(0, 4)) {
 					(*pFrame)[k * width + j] = {(*pData)[0]};
 					(*pFrame)[k * width + j + 4] = {(*pData)[1]};
 				}
@@ -844,8 +821,7 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		*/
 		{
 			const auto pel{**pData};
-		range_for (const int i, xrange(8u))
-		{
+		range_for (const int i, xrange(0, 8)) {
 			(void)i;
 			std::fill_n(*pFrame, 8, pel);
 			*pFrame += width;
@@ -868,10 +844,8 @@ static void dispatchDecoder(const uint8_t *const vBackBuf1, const uint8_t *const
 		   P0 P1 P0 P1 P0 P1 P0 P1
 		   P1 P0 P1 P0 P1 P0 P1 P0
 		*/
-		range_for (const int i, xrange(8u))
-		{
-			range_for (const int j, xrange(8u))
-			{
+		range_for (const int i, xrange(0, 8)) {
+			range_for (const int j, xrange(0, 8)) {
 				(*pFrame)[j] = {(*pData)[(i + j) & 1]};
 			}
 			*pFrame += width;

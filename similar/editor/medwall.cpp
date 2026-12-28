@@ -561,7 +561,7 @@ window_event_result wall_dialog::callback_handler(const d_event &event)
 		// If any of the radio buttons that control the mode are set, then
 		// update the corresponding key.
 		//------------------------------------------------------------
-		range_for (const int i, xrange(4u)) {
+		range_for (const int i, xrange(0, 4)) {
 			if (GADGET_PRESSED(keyFlag[i].get()))
 			{
 				wp->keys = static_cast<wall_key>(1 << i);
