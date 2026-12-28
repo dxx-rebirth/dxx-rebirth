@@ -432,8 +432,27 @@ static void scale_line(const uint8_t *in, uint8_t *out, const uint_fast32_t ilen
 			c -= ilen;
 			++i;
 		}
-		auto e = out + i;
-		std::fill(std::exchange(out, e), e, *in++);
+		const auto color = *in++;
+		switch (i)
+		{
+			default:
+				out = std::fill_n(out, i, color);
+				break;
+			case 4:
+				*out++ = color;
+				[[fallthrough]];
+			case 3:
+				*out++ = color;
+				[[fallthrough]];
+			case 2:
+				*out++ = color;
+				[[fallthrough]];
+			case 1:
+				*out++ = color;
+				[[fallthrough]];
+			case 0:
+				break;
+		}
 	}
 }
 
@@ -450,11 +469,20 @@ static void gr_bitmap_scale_to(const grs_bitmap &src, grs_bitmap &dst)
 		c += b;
 		if(c >= h) {
 			c -= h;
-			goto inside;
+			++i;
 		}
-		while(--i>=0) {
-inside:
-			scale_line(s, d, src.bm_w, dst.bm_w);
+		const uint8_t *scaled_row{};
+		for (; i > 0; --i)
+		{
+			if (src.bm_w == dst.bm_w)
+				memcpy(d, s, dst.bm_w);
+			else if (scaled_row)
+				memcpy(d, scaled_row, dst.bm_w);
+			else
+			{
+				scale_line(s, d, src.bm_w, dst.bm_w);
+				scaled_row = d;
+			}
 			d += dst.bm_rowsize;
 		}
 		s += src.bm_rowsize;
