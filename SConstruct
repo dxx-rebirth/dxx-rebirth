@@ -5013,6 +5013,9 @@ class DXXArchive(DXXCommon):
 		RuntimeTest('test-mouse-delta', (
 			'common/unittest/mouse_delta.cpp',
 			)),
+		RuntimeTest('test-network-object-mapping', (
+			'common/unittest/network-object-mapping.cpp',
+			)),
 		RuntimeTest('test-ntstring', (
 			'common/unittest/ntstring.cpp',
 			)),
