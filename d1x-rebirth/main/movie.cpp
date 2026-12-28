@@ -351,6 +351,12 @@ movie_play_status RunMovie(const char *const filename, const int hires_flag, con
 		con_printf(warn_missing == play_movie_warn_missing::verbose ? CON_VERBOSE : CON_URGENT, "Failed to open movie <%s>: %s", filename, PHYSFS_getErrorByCode(physfserr));
 		return movie_play_status::skipped;
 	}
+#if DXX_USE_OGL
+	/* `MVE_rmPrepMovie` plays the first chunks of the movie, which can set
+	 * the movie palette.  Save the palette before that.
+	 */
+	const palette_array_t pal_save{gr_palette};
+#endif
 	MVESTREAM_ptr_t mvestream;
 	if (!(mvestream = MVE_rmPrepMovie(audio_enabled, dx, dy, std::move(filehndl))))
 	{
@@ -361,7 +367,6 @@ movie_play_status RunMovie(const char *const filename, const int hires_flag, con
 
 #if DXX_USE_OGL
 	set_screen_mode(SCREEN_MOVIE);
-	const palette_array_t pal_save{gr_palette};
 	gr_palette_load(gr_palette);
 	(void)hires_flag;
 #else
