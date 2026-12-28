@@ -874,6 +874,15 @@ template void gr_printt<gr_ustring>(grs_canvas &, const grs_font &, int, int, co
 //remap a font, re-reading its data & palette
 static void gr_remap_font(grs_font *font);
 
+#if !DXX_USE_OGL
+static bool color_fonts_outdated;
+
+void gr_invalidate_color_fonts()
+{
+	color_fonts_outdated = true;
+}
+#endif
+
 //remap (by re-reading) all the color fonts
 void gr_remap_color_fonts()
 {
@@ -885,6 +894,9 @@ void gr_remap_color_fonts()
 	{
 		gr_remap_font(gf.font.get());
 	}
+#if !DXX_USE_OGL
+	color_fonts_outdated = false;
+#endif
 }
 
 namespace {
@@ -1039,6 +1051,9 @@ static std::unique_ptr<grs_font> gr_internal_init_font(const std::span<const cha
 		colormap[TRANSPARENCY_COLOR] = TRANSPARENCY_COLOR;              // changed from colormap[255] = 255 to this for macintosh
 
 		decode_data(std::span{ft_data, ptr}, colormap, freq);
+#if !DXX_USE_OGL
+		font->ft_palette = gr_palette;
+#endif
 	}
 	fontfile.reset();
 	//set curcanv vars
@@ -1086,6 +1101,10 @@ void gr_remap_font(grs_font *font)
 		 * its content.  Ignore the attempt.
 		 */
 		return;
+#if !DXX_USE_OGL
+	if (!color_fonts_outdated && font->ft_palette == gr_palette)
+		return;
+#endif
 	auto n{gr_internal_init_font(font->ft_filename)};
 	if (!n)
 		/* If the font fails to load, retain the old font, which may have
