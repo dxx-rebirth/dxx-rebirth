@@ -15,6 +15,11 @@ on:
         type: boolean
         default: true
 
+    outputs:
+      configure_changes:
+        description: Differences in effective configuration
+        value: ${{ jobs.package.outputs.configure_changes }}
+
 concurrency:
   group: windows-${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
@@ -25,6 +30,10 @@ jobs:
     defaults:
       run:
         shell: msys2 {0}
+    env:
+      BUILD_SETTINGS: CHOST=x86_64-w64-mingw32 RC=windres sdl2=1
+    outputs:
+      configure_changes: ${{ steps.configure.outputs.changes }}
     steps:
       - name: Setup MSYS2
         uses: msys2/setup-msys2@e9898307ac31d1a803454791be09ab9973336e1c # v2.31.1
@@ -66,11 +75,18 @@ jobs:
       - name: Configure and Build
         working-directory: src
         run: >-
-          scons -j`nproc`
-          -k
-          CHOST=x86_64-w64-mingw32
-          RC=windres
-          sdl2=1
+          read -r -a settings <<< "$BUILD_SETTINGS"
+
+          scons -j"$(nproc)" -k "${settings[@]}"
+
+      - name: Compare configure results
+        id: configure
+        if: github.workflow == 'Continuous Integration'
+        uses: ./src/.github/actions/compare-configure
+        with:
+          source: src
+          flags: ${{ env.BUILD_SETTINGS }}
+          shell: msys2 {0}
 
       - name: Upload SConf log
         if: ${{ !cancelled() }}

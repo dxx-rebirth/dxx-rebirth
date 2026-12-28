@@ -1,0 +1,49 @@
+name: Compare configure results
+description: Configure the baseline in the current build environment
+inputs:
+  source:
+    description: Path to the current source checkout
+    required: true
+  flags:
+    description: SCons settings used for the active build
+    required: true
+  shell:
+    description: Runner shell for configuration
+    default: bash
+outputs:
+  changes:
+    description: Effective configuration changes
+    value: ${{ steps.compare.outputs.changes }}
+runs:
+  using: composite
+  steps:
+    - id: baseline
+      if: github.event_name != 'push' || github.event.before != '0000000000000000000000000000000000000000'
+      uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      with:
+        ref: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
+        path: configure-base
+        persist-credentials: false
+    - id: compare
+      if: steps.baseline.outcome == 'success'
+      shell: ${{ inputs.shell }}
+      env:
+        SOURCE_PATH: ${{ inputs.source }}
+        SCONS_SETTINGS: ${{ inputs.flags }}
+        PYTHONIOENCODING: utf-8
+      run: |
+        set -eu
+        read -r -a settings <<< "$SCONS_SETTINGS"
+        (
+          cd configure-base
+          case "$RUNNER_OS" in
+            Linux)
+              mkdir -p build
+              bwrap --unshare-net --unshare-pid --unshare-user --ro-bind / / --dev /dev \
+                --bind /tmp /tmp --bind "$PWD/build" "$PWD/build" -- \
+                scons "${settings[@]}" build/dxxsconf.h ;;
+            *) scons "${settings[@]}" build/dxxsconf.h ;;
+          esac
+        )
+        python3 "$SOURCE_PATH/.github/scripts/configure_advisory.py" \
+          configure-base/build/dxxsconf.h "$SOURCE_PATH/build/dxxsconf.h"
