@@ -47,8 +47,7 @@ struct callsign_t
 	void copy_lower(const std::span<const char, Extent> sc)
 	{
 		a = {};
-		const auto input_begin{std::ranges::begin(sc)};
-		std::ranges::transform(input_begin, std::next(input_begin, std::min(array_length - 1, sc.size())), a.begin(), lower_predicate);
+		std::ranges::transform(sc.first(std::min(array_length - 1, sc.size())), a.begin(), lower_predicate);
 	}
 	template <std::size_t Extent>
 	void copy_lower(const std::span<char, Extent> sc)

@@ -24,6 +24,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
  *
  */
 
+#include <limits>
 #include <memory>
 #include <utility>
 #include <charconv>
@@ -387,9 +388,19 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 		return;
 	}
 
-	// to be fully safe, assume the whole cfg consists of one big line
-	for (PHYSFSX_gets_line_t<0> line(PHYSFS_fileLength(infile) + 1); const auto rc{PHYSFSX_fgets(line, infile)};)
-	{
+	const auto length = PHYSFS_fileLength(infile);
+	if (length < 0) {
+		con_printf(CON_NORMAL, "Failed to determine the length of \"" DXX_DESCENT_CFG_NAME "\": %s", PHYSFS_getErrorByCode(PHYSFS_getLastErrorCode()));
+		return;
+	}
+	if (std::cmp_greater_equal(length, std::numeric_limits<std::size_t>::max()) ||
+	    std::cmp_greater_equal(length, std::numeric_limits<std::ptrdiff_t>::max())) {
+		con_puts(CON_NORMAL, "Configuration file \"" DXX_DESCENT_CFG_NAME "\" is too large");
+		return;
+	}
+
+	// Allow for a configuration file consisting of a single line.
+	for (PHYSFSX_gets_line_t<0> line(static_cast<std::size_t>(length) + 1); const auto rc{PHYSFSX_fgets(line, infile)};) {
 		const auto eol{rc.end()};
 		const auto lb{rc.begin()};
 		const auto eq{std::ranges::find(lb, eol, '=')};
@@ -456,7 +467,7 @@ void ReadConfigFile(CCfg &CGameCfg, Cfg &GameCfg)
 			gr_palette_set_gamma(CGameCfg.GammaLevel);
 		}
 		else if (compare_nonterminated_name(name, LastPlayerStr))
-			GameCfg.LastPlayer.copy_lower(std::span(value, std::distance(value, eol)));
+			GameCfg.LastPlayer.copy_lower(std::span(value, eol));
 		else if (compare_nonterminated_name(name, LastMissionStr))
 			convert_string(CGameCfg.LastMission, value, eol);
 		else if (compare_nonterminated_name(name, ResolutionXStr))
