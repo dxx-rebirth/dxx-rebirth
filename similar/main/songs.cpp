@@ -205,6 +205,8 @@ static bool is_valid_song_extension(const std::ranges::subrange<std::span<char>:
 			return is_FLAC;
 		if (const auto is_MP3{std::ranges::equal(extension, SONG_STRING_VIEW(SONG_EXT_MP3), {}, lower_letter)})
 			return is_MP3;
+		if (const auto is_WAV{std::ranges::equal(extension, SONG_STRING_VIEW(SONG_EXT_WAV), {}, lower_letter)})
+			return is_WAV;
 	}
 #endif
 #undef SONG_STRING_VIEW
@@ -276,7 +278,7 @@ static void add_song(deferred_physfs_pathname &pathname, const unsigned lineno, 
 	{
 		/* Drop filenames that lack a valid song extension. */
 #if DXX_USE_SDLMIXER
-#define DXX_ADD_SONG_EXTENSION_HINT	"s: " SONG_EXT_MID ", " SONG_EXT_OGG ", " SONG_EXT_FLAC ", " SONG_EXT_MP3 ", "
+#define DXX_ADD_SONG_EXTENSION_HINT	"s: " SONG_EXT_MID ", " SONG_EXT_OGG ", " SONG_EXT_FLAC ", " SONG_EXT_MP3 ", " SONG_EXT_WAV ", "
 #else
 #define DXX_ADD_SONG_EXTENSION_HINT	": "
 #endif
@@ -662,7 +664,8 @@ int songs_play_file(char *filename, int repeat, void (*hook_finished_track)())
 	else if ( !d_stricmp(fptr, SONG_EXT_MID) ||
 			!d_stricmp(fptr, SONG_EXT_OGG) ||
 			!d_stricmp(fptr, SONG_EXT_FLAC) ||
-			!d_stricmp(fptr, SONG_EXT_MP3) )
+			!d_stricmp(fptr, SONG_EXT_MP3) ||
+			!d_stricmp(fptr, SONG_EXT_WAV) )
 	{
 		return mix_play_file( filename, repeat, hook_finished_track );
 	}

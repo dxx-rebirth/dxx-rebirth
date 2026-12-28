@@ -13,7 +13,7 @@ namespace dcx {
 
 enum class level_music_request;
 
-extern const std::array<file_extension_t, 5> jukebox_exts;
+extern const std::array<file_extension_t, 6> jukebox_exts;
 
 void jukebox_unload();
 void jukebox_load();
