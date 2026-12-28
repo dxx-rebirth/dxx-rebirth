@@ -150,7 +150,7 @@ static RAII_SDL_Surface pcx_build_SDL_surface_from_pcx_bytes(unique_span<uint8_t
 }
 #endif
 
-static pcx_result pcx_read_blank(grs_main_bitmap &bmp, palette_array_t &palette)
+static void pcx_read_blank(grs_main_bitmap &bmp, palette_array_t &palette)
 {
 	constexpr unsigned xsize = 640;
 	constexpr unsigned ysize = 480;
@@ -170,14 +170,14 @@ static pcx_result pcx_read_blank(grs_main_bitmap &bmp, palette_array_t &palette)
 	}
 	palette = {};
 	palette[border] = {63, 63, 63};
-	return pcx_result::success;
 }
 
 #if !DXX_USE_SDLIMAGE
-static pcx_result pcx_support_not_compiled(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
+static pcx_read_result pcx_support_not_compiled(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 	con_printf(CON_NORMAL, "%s:%u: PCX support disabled at compile time; cannot read file \"%s\"", __FILE__, __LINE__, filename);
-	return pcx_read_blank(bmp, palette);
+	pcx_read_blank(bmp, palette);
+	return std::monostate{};
 }
 #endif
 
