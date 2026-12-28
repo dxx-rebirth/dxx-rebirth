@@ -3786,13 +3786,13 @@ constexpr std::integral_constant<int, 5 * reactor_invul_time_mini_scale> reactor
 
 #elif DXX_BUILD_DESCENT == 2
 #define D2X_DUPLICATE_POWERUP_OPTIONS(VERB)	                           \
-	DXX_MENUITEM(VERB, SLIDER, extraAccessory, opt_extra_accessory, accessory, 0, (1 << packed_netduplicate_items::accessory_width) - 1)	\
+	DXX_MENUITEM(VERB, SLIDER, extraAccessory, opt_extra_accessory, accessory, 0, packed_netduplicate_items::field_max<packed_netduplicate_items::accessory_width>)	\
 
 #endif
 
 #define DXX_DUPLICATE_POWERUP_OPTIONS(VERB)	                           \
-	DXX_MENUITEM(VERB, SLIDER, extraPrimary, opt_extra_primary, primary, 0, (1 << packed_netduplicate_items::primary_width) - 1)	\
-	DXX_MENUITEM(VERB, SLIDER, extraSecondary, opt_extra_secondary, secondary, 0, (1 << packed_netduplicate_items::secondary_width) - 1)	\
+	DXX_MENUITEM(VERB, SLIDER, extraPrimary, opt_extra_primary, primary, 0, packed_netduplicate_items::field_max<packed_netduplicate_items::primary_width>)	\
+	DXX_MENUITEM(VERB, SLIDER, extraSecondary, opt_extra_secondary, secondary, 0, packed_netduplicate_items::field_max<packed_netduplicate_items::secondary_width>)	\
 	D2X_DUPLICATE_POWERUP_OPTIONS(VERB)                                
 
 #define DXX_UDP_MENU_OPTIONS(VERB)	                                    \
@@ -3972,18 +3972,18 @@ public:
 		 */
 		m[opt_difficulty].text = const_cast<char *>(get_annotated_difficulty_string(difficulty));
 	}
-	void update_extra_primary_string(unsigned primary)
+	void update_extra_primary_string(int primary)
 	{
-		snprintf(extraPrimary, sizeof(extraPrimary), "Primaries: %u", primary);
+		snprintf(extraPrimary, sizeof(extraPrimary), "Primaries: %d", primary);
 	}
-	void update_extra_secondary_string(unsigned secondary)
+	void update_extra_secondary_string(int secondary)
 	{
-		snprintf(extraSecondary, sizeof(extraSecondary), "Secondaries: %u", secondary);
+		snprintf(extraSecondary, sizeof(extraSecondary), "Secondaries: %d", secondary);
 	}
 #if DXX_BUILD_DESCENT == 2
-	void update_extra_accessory_string(unsigned accessory)
+	void update_extra_accessory_string(int accessory)
 	{
-		snprintf(extraAccessory, sizeof(extraAccessory), "Accessories: %u", accessory);
+		snprintf(extraAccessory, sizeof(extraAccessory), "Accessories: %d", accessory);
 	}
 #endif
 	void update_packstring()
@@ -4067,9 +4067,9 @@ public:
 	}
 	void read() const
 	{
-		unsigned primary, secondary;
+		int primary, secondary;
 #if DXX_BUILD_DESCENT == 2
-		unsigned accessory;
+		int accessory;
 		uint8_t thief_absent;
 		uint8_t thief_cannot_steal_energy_weapons;
 #endif
