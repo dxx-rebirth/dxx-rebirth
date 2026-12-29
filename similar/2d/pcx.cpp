@@ -83,15 +83,22 @@ struct PCXHeader
 #if DXX_USE_SDLIMAGE
 using load_physfs_result = std::variant<unique_span<uint8_t>, PHYSFS_ErrorCode, pcx_result>;
 
+constexpr unsigned pcx_max_xsize{3840};
+constexpr unsigned pcx_max_ysize{2400};
+/* 128-byte header, worst-case RLE of two bytes per pixel, and the
+ * 256-color palette with its marker byte.
+ */
+constexpr std::size_t pcx_max_file_size{128 + 2 * std::size_t{pcx_max_xsize} * pcx_max_ysize + 1 + 256 * 3};
+
 [[nodiscard]]
-static auto load_physfs_blob(const char *const filename)
+static auto load_physfs_blob(const char *const filename, const std::size_t max_size)
 {
 	RAIIPHYSFS_File file{PHYSFS_openRead(filename)};
 	if (file) [[likely]]
 	{
 		if (const auto fsize{PHYSFS_fileLength(file)}; fsize != PHYSFS_sint64{-1}) [[likely]]
 		{
-			if (std::cmp_greater(fsize, 0x100000u)) [[unlikely]]
+			if (std::cmp_greater(fsize, max_size)) [[unlikely]]
 				return load_physfs_result{pcx_result::error_file_too_large};
 			load_physfs_result result{std::in_place_type<unique_span<uint8_t>>, static_cast<std::size_t>(fsize)};
 			auto &us{*std::get_if<unique_span<uint8_t>>(&result)};
@@ -115,9 +122,9 @@ static pcx_read_result pcx_build_bitmap_from_SDL_surface(grs_main_bitmap &bmp, p
 		return pcx_result::error_no_palette;
 	const unsigned xsize = s.w;
 	const unsigned ysize = s.h;
-	if (xsize > 3840)
+	if (xsize > pcx_max_xsize)
 		return pcx_result::error_memory;
-	if (ysize > 2400)
+	if (ysize > pcx_max_ysize)
 		return pcx_result::error_memory;
 	/* The rows of the surface are `pitch` bytes apart.  SDL aligns the
 	 * pitch, so it is larger than the width when the width is not a
@@ -193,7 +200,7 @@ namespace {
 #if DXX_USE_SDLIMAGE
 static auto load_decoded_physfs_blob(const char *const filename)
 {
-	auto blob{load_physfs_blob(filename)};
+	auto blob{load_physfs_blob(filename, 0x100000u)};
 	const auto encoded_blob{std::get_if<unique_span<uint8_t>>(&blob)};
 	if (!encoded_blob) [[unlikely]]
 		/* Any other alternative is an error code, so skip the transform step. */
@@ -260,7 +267,7 @@ namespace {
 pcx_read_result pcx_read_bitmap(const char *const filename, grs_main_bitmap &bmp, palette_array_t &palette)
 {
 #if DXX_USE_SDLIMAGE
-	switch (auto blob{load_physfs_blob(filename)}; blob.index())
+	switch (auto blob{load_physfs_blob(filename, pcx_max_file_size)}; blob.index())
 	{
 		case 0:
 			[[likely]];
