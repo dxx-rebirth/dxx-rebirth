@@ -468,7 +468,7 @@ void show_fullscr(grs_canvas &canvas, grs_bitmap &bm, bool fill)
 	auto &scr = canvas.cv_bitmap;
 #if DXX_USE_OGL
 	if (bm.get_type() == bm_mode::linear && scr.get_type() == bm_mode::ogl &&
-		bm.bm_w <= grd_curscreen->get_screen_width() && bm.bm_h <= grd_curscreen->get_screen_height()) // only scale with OGL if bitmap is not bigger than screen size
+		ogl_can_load_texture(bm.bm_w, bm.bm_h))
 	{
 		ogl_ubitmapm_cs(canvas, 0, 0, opengl_bitmap_use_dst_canvas, opengl_bitmap_use_dst_canvas, bm, ogl_colors::white, fill);//use opengl to scale, faster and saves ram. -MPM
 		return;

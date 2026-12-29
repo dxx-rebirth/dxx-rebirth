@@ -103,6 +103,8 @@ private:
 void ogl_urect(grs_canvas &, int left, int top, int right, int bot, color_palette_index color);
 constexpr int opengl_bitmap_use_src_bitmap = 0;
 constexpr int opengl_bitmap_use_dst_canvas = -1;
+// Whether OpenGL accepts a texture for a bitmap of this size.
+bool ogl_can_load_texture(unsigned w, unsigned h);
 void ogl_ubitmapm_cs(grs_canvas &, int x, int y,int dw, int dh, grs_bitmap &bm, int c);
 void ogl_ubitmapm_cs(grs_canvas &, int x, int y,int dw, int dh, grs_bitmap &bm, const ogl_colors::array_type &c);
 void ogl_ubitmapm_cs(grs_canvas &, int x, int y, int dw, int dh, grs_bitmap &bm, const ogl_colors::array_type &c, bool fill);
