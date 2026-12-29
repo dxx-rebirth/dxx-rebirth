@@ -160,6 +160,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #define COCKPIT_RETICLE_TYPE_NAME_TEXT "rettype"
 #define COCKPIT_RETICLE_COLOR_NAME_TEXT "retrgba"
 #define COCKPIT_RETICLE_SIZE_NAME_TEXT "retsize"
+#define COCKPIT_STATUS_BAR_SIZE_NAME_TEXT "sbsize"
 #define TOGGLES_HEADER_TEXT "[toggles]"
 #define TOGGLES_BOMBGAUGE_NAME_TEXT "bombgauge"
 #define TOGGLES_ESCORTHOTKEYS_NAME_TEXT "escorthotkeys"
@@ -308,6 +309,7 @@ void new_player_config()
 	PlayerCfg.ReticleType = reticle_type::classic;
 	PlayerCfg.ReticleRGBA[0] = RET_COLOR_DEFAULT_R; PlayerCfg.ReticleRGBA[1] = RET_COLOR_DEFAULT_G; PlayerCfg.ReticleRGBA[2] = RET_COLOR_DEFAULT_B; PlayerCfg.ReticleRGBA[3] = RET_COLOR_DEFAULT_A;
 	PlayerCfg.ReticleSize = 0;
+	PlayerCfg.StatusBarSize = status_bar_size_max;
 	PlayerCfg.HudMode = HudType::Standard;
 #if DXX_BUILD_DESCENT == 1
 	PlayerCfg.BombGauge = 1;
@@ -521,6 +523,11 @@ static void read_player_dxx(const char *filename)
 					sscanf(value,"%i,%i,%i,%i",&PlayerCfg.ReticleRGBA[0],&PlayerCfg.ReticleRGBA[1],&PlayerCfg.ReticleRGBA[2],&PlayerCfg.ReticleRGBA[3]);
 				else if(!strcmp(line,COCKPIT_RETICLE_SIZE_NAME_TEXT))
 					PlayerCfg.ReticleSize = atoi(value);
+				else if(!strcmp(line,COCKPIT_STATUS_BAR_SIZE_NAME_TEXT))
+				{
+					if (const auto r{convert_integer<uint8_t>(value)}; r)
+						PlayerCfg.StatusBarSize = std::min(*r, status_bar_size_max);
+				}
 			}
 		}
 		else if (!strcmp(line,TOGGLES_HEADER_TEXT))
@@ -887,6 +894,7 @@ static int write_player_dxx(const char *filename)
 		PHYSFSX_printf(fout,COCKPIT_RETICLE_TYPE_NAME_TEXT "=%i\n", underlying_value(PlayerCfg.ReticleType));
 		PHYSFSX_printf(fout,COCKPIT_RETICLE_COLOR_NAME_TEXT "=%i,%i,%i,%i\n",PlayerCfg.ReticleRGBA[0],PlayerCfg.ReticleRGBA[1],PlayerCfg.ReticleRGBA[2],PlayerCfg.ReticleRGBA[3]);
 		PHYSFSX_printf(fout,COCKPIT_RETICLE_SIZE_NAME_TEXT "=%i\n",PlayerCfg.ReticleSize);
+		PHYSFSX_printf(fout, COCKPIT_STATUS_BAR_SIZE_NAME_TEXT "=%u\n", PlayerCfg.StatusBarSize);
 		PHYSFSX_puts_literal(fout,
 							END_TEXT "\n"
 							TOGGLES_HEADER_TEXT "\n"

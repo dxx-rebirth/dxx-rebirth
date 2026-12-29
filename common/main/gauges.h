@@ -57,6 +57,23 @@ enum class reticle_type : uint8_t
 	angle         = 8,
 };
 
+/* Steps of the status bar size setting.  The highest step stretches the bar
+ * across the whole screen width, as Descent always did.
+ */
+constexpr uint8_t status_bar_size_max{16};
+
+/* The status bar is laid out as if the screen were the rectangle `x`, `y`,
+ * `w`, `h`.  The bar fills the bottom part of that rectangle, from `bar_top`
+ * to the bottom of the screen.
+ */
+struct status_bar_layout
+{
+	int x, y;
+	unsigned w, h;
+	int bar_top;
+	bool stretched;
+};
+
 }
 
 #ifdef DXX_BUILD_DESCENT
@@ -79,9 +96,13 @@ void add_points_to_score(player_info &, unsigned points, game_mode_flags);
 void add_bonus_points_to_score(player_info &, unsigned points, game_mode_flags);
 void render_gauges(grs_canvas &, game_mode_flags game_mode);
 void init_gauges(void);
-void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &, const object &, const control_info &Controls, game_mode_flags);     // draw all the HUD stuff
+/* `canvas` holds the HUD text.  `view_canvas` is the 3D view, which may extend
+ * below `canvas`.  The reticle and the object names are drawn on it.
+ */
+void draw_hud(const d_robot_info_array &Robot_info, grs_canvas &canvas, grs_canvas &view_canvas, const object &, const control_info &Controls, game_mode_flags);     // draw all the HUD stuff
 void show_reticle(grs_canvas &canvas, const player_info &, reticle_type, int secondary_display);
 void show_HUD_names(const d_robot_info_array &Robot_info, grs_canvas &, game_mode_flags);
+status_bar_layout get_status_bar_layout();
 }
 #endif
 
