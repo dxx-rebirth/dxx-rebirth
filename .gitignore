@@ -52,3 +52,7 @@ xcuserdata
 # Brewfile installation artifacts
 #################################
 Brewfile.lock.json
+# Web and native builds of this branch #
+########################################
+/build-web/
+/build-native/
