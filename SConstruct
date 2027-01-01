@@ -4819,7 +4819,9 @@ class DXXCommon(LazyObjectConstructor):
 		)
 		add_flags = defaultdict(list)
 		if user_settings.builddir:
-			add_flags['CPPPATH'].append(user_settings.builddir)
+			# Before '.', so that a stale `dxxsconf.h` in the source
+			# directory is never used instead of the generated one.
+			env.Prepend(CPPPATH = [user_settings.builddir])
 		if user_settings.editor:
 			add_flags['CPPPATH'].append('common/include/editor')
 		CLVar = SCons.Util.CLVar
@@ -5379,6 +5381,7 @@ class DXXProgram(DXXCommon):
 'similar/main/ai.cpp',
 'similar/main/aipath.cpp',
 'similar/main/automap.cpp',
+'similar/main/bench.cpp',
 'similar/main/bm.cpp',
 'similar/main/cntrlcen.cpp',
 'similar/main/collide.cpp',

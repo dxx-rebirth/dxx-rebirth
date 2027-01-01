@@ -80,6 +80,8 @@ struct CArg : prohibit_void_ptr<>
 	bool SysAutoRecordDemo;
 	bool SysWindow;
 	bool SysAutoDemo;
+	bool SysBench;
+	bool SysBenchScreenshots;
 	bool GfxSkipHiresFNT;
 	bool SndNoSound;
 	bool SndNoMusic;

@@ -61,6 +61,7 @@
 #include "gauges.h"
 #include "object.h"
 #include "args.h"
+#include "bench.h"
 
 #include "compiler-range_for.h"
 #include "d_levelstate.h"
@@ -1436,6 +1437,8 @@ void gr_flip(void)
 	}
 
 	ogl_do_palfx();
+	if (CGameArg.SysBench)
+		bench_end_frame();
 	ogl_swap_buffers_internal();
 	glClear(GL_COLOR_BUFFER_BIT);
 }

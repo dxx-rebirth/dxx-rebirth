@@ -73,6 +73,7 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #include "digi.h"
 #include "palette.h"
 #include "args.h"
+#include "bench.h"
 #include "titles.h"
 #include "text.h"
 #include "gamefont.h"
@@ -193,6 +194,8 @@ static void print_commandline_help()
 		VERB("  -notitles                     Skip title screens\n")	\
 	)	\
 	VERB("  -nomovies                     Don't play movies\n")	\
+	VERB("  -bench                        Fly through level 1, print the frame times and quit\n")	\
+	VERB("  -bench-screenshots            Like -bench, and write screenshots.  Not for measuring\n")	\
 	VERB("\n Controls:\n\n")	\
 	VERB("  -nocursor                     Hide mouse cursor\n")	\
 	VERB("  -nomouse                      Deactivate mouse\n")	\
@@ -749,7 +752,10 @@ static int main(int argc, char *argv[])
 #endif
 	{
 		Game_mode = {};
-		DoMenu();
+		if (CGameArg.SysBench)
+			bench_start();
+		else
+			DoMenu();
 	}
 
 	while (window_get_front())

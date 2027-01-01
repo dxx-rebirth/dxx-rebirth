@@ -1950,7 +1950,7 @@ window_event_result briefing::event_handler(const d_event &event)
 
 void do_briefing_screens(const d_fname &filename, int level_num)
 {
-	if (!*static_cast<const char *>(filename))
+	if (!*static_cast<const char *>(filename) || CGameArg.SysBench)
 		return;
 
 	auto briefing_screen_text{load_screen_text(filename)};

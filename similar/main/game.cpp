@@ -75,6 +75,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "weapon.h"
 #include "sounds.h"
 #include "args.h"
+#include "bench.h"
 #include "gameseq.h"
 #include "automap.h"
 #include "text.h"
@@ -644,6 +645,17 @@ void reset_time()
 
 void calc_frame_time()
 {
+	if (CGameArg.SysBench)
+	{
+		timer_update();
+		GameTime64 += (FrameTime = F1_0 / 60);
+		calc_d_tick();
+#ifdef NEWHOMER
+		calc_d_homer_tick();
+#endif
+		bench_begin_frame();
+		return;
+	}
 	fix last_frametime = FrameTime;
 
 	const auto vsync{CGameCfg.VSync};

@@ -251,6 +251,10 @@ static void ReadCmdArgs(Inilist &ini, Arglist &&Args)
 			GameArg.SysNoMovies 		= 1;
 		else if (!d_stricmp(p, "-autodemo"))
 			CGameArg.SysAutoDemo = true;
+		else if (!d_stricmp(p, "-bench"))
+			CGameArg.SysBench = CGameArg.SysNoTitles = true;
+		else if (!d_stricmp(p, "-bench-screenshots"))
+			CGameArg.SysBench = CGameArg.SysBenchScreenshots = CGameArg.SysNoTitles = true;
 
 	// Control Options
 
