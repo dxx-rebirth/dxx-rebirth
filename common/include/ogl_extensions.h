@@ -15,6 +15,8 @@
 
 #if defined(__APPLE__) && defined(__MACH__)
 #include <OpenGL/gl.h>
+#elif DXX_USE_GLES_SHIM
+#include "gles_shim.h"
 #else
 #include <GL/gl.h>
 #endif

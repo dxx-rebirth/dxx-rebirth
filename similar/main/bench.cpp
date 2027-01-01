@@ -55,6 +55,9 @@ struct bench_state
 	std::vector<double> distance;
 	std::vector<float> cpu, total;
 	bench_clock::time_point begin;
+#if DXX_USE_OGL && DXX_USE_GLES_SHIM
+	gles_shim::statistics drawing{};
+#endif
 	unsigned frame{};
 	bool running{};
 };
@@ -203,6 +206,16 @@ void bench_end_frame()
 {
 	if (!Bench.running)
 		return;
+#if DXX_USE_OGL && DXX_USE_GLES_SHIM
+	gles_shim::flush();
+	const auto drawing = gles_shim::take_statistics();
+	if (Bench.frame >= bench_warmup_frames)
+	{
+		Bench.drawing.calls += drawing.calls;
+		Bench.drawing.draws += drawing.draws;
+		Bench.drawing.vertices += drawing.vertices;
+	}
+#endif
 	if (Bench.frame >= bench_warmup_frames)
 		Bench.cpu.emplace_back(std::chrono::duration<float, std::milli>(bench_clock::now() - Bench.begin).count());
 #if DXX_USE_OGL
@@ -215,6 +228,10 @@ void bench_end_frame()
 	std::printf("bench: %u frames, %ux%u\n", bench_frames - bench_warmup_frames, static_cast<unsigned>(SWIDTH), static_cast<unsigned>(SHEIGHT));
 	bench_print("game and drawing", Bench.cpu);
 	bench_print("whole frame", Bench.total);
+#if DXX_USE_OGL && DXX_USE_GLES_SHIM
+	constexpr double frames{bench_frames - bench_warmup_frames};
+	std::printf("bench: drawing: %.0f polygons and lines in %.0f draw calls, %.0f vertices per frame\n", Bench.drawing.calls / frames, Bench.drawing.draws / frames, Bench.drawing.vertices / frames);
+#endif
 	std::puts("bench: done");
 	std::fflush(stdout);
 #ifndef __EMSCRIPTEN__

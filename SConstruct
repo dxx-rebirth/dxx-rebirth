@@ -1571,6 +1571,7 @@ int main(int argc,char**argv)
 		_define_macro = self._define_macro
 		_define_macro(context, 'DXX_USE_OGL', int(user_settings.opengl))
 		_define_macro(context, 'DXX_USE_OGLES', int(user_settings.opengles))
+		_define_macro(context, 'DXX_USE_GLES_SHIM', int(user_settings.opengles and user_settings.gles_shim))
 		Result(f'''{self.msgprefix}: building with {
 			"OpenGL ES" if user_settings.opengles else
 			"OpenGL" if user_settings.opengl else
@@ -1906,7 +1907,7 @@ static void terminate_handler()
 		error_text_opengl_mismatch = f'Rebirth configured with OpenGL enabled, but SDL{sdl2} configured with OpenGL disabled.  Disable Rebirth OpenGL or install an SDL{sdl2} with OpenGL enabled.'
 		test_opengl = (f'''
 #if !((SDL_MAJOR_VERSION == 1) && (SDL_MINOR_VERSION == 2) && (SDL_PATCHLEVEL >= 50))
-#ifndef SDL_VIDEO_OPENGL
+#ifndef {'SDL_VIDEO_OPENGL_ES2' if user_settings.gles_shim else 'SDL_VIDEO_OPENGL'}
 #error "{error_text_opengl_mismatch}"
 #endif
 #endif
@@ -3805,6 +3806,8 @@ class DXXCommon(LazyObjectConstructor):
 			if self.raspberrypi in ('yes',):
 				return True
 			return False
+		def default_gles_shim(self):
+			return False
 		def default_sdl2(self):
 			if self.raspberrypi in ('mesa',) or self.host_platform == host_platform.darwin.name:
 				return True
@@ -3991,6 +3994,7 @@ class DXXCommon(LazyObjectConstructor):
 					('memdebug', self.default_memdebug, 'build with malloc tracking'),
 					('opengl', True, 'build with OpenGL support'),
 					('opengles', self.default_opengles, 'build with OpenGL ES support'),
+					('gles_shim', self.default_gles_shim, 'with opengles, draw through OpenGL ES 2 or WebGL instead of OpenGL ES 1.1'),
 					('editor', False, 'include editor into build (!EXPERIMENTAL!)'),
 					('sdl2', self.default_sdl2, 'use libSDL2+SDL2_mixer (!EXPERIMENTAL!)'),
 					# Build with SDL_Image support for PCX file support
@@ -4368,7 +4372,9 @@ class DXXCommon(LazyObjectConstructor):
 		@property
 		def ogllibs(self):
 			user_settings = self.user_settings
-			return [user_settings.opengles_lib, user_settings.egl_lib] if user_settings.opengles else ['GL', 'GLU']
+			if not user_settings.opengles:
+				return ['GL', 'GLU']
+			return ['GLESv2'] if user_settings.gles_shim else [user_settings.opengles_lib, user_settings.egl_lib]
 		@staticmethod
 		def get_platform_objects(_empty=()):
 			return _empty
@@ -5155,6 +5161,7 @@ class DXXArchive(DXXCommon):
 ))
 	# for ogl
 	get_objects_arch_ogl = DXXCommon.create_lazy_object_getter((
+'common/arch/ogl/gles_shim.cpp',
 'common/arch/ogl/ogl_extensions.cpp',
 'common/arch/ogl/ogl_sync.cpp',
 ))

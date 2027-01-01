@@ -19,7 +19,9 @@
 #		include <OpenGL/glu.h>
 #	else
 #		define GL_GLEXT_PROTOTYPES
-#		if DXX_USE_OGLES
+#		if DXX_USE_GLES_SHIM
+#			include "gles_shim.h"
+#		elif DXX_USE_OGLES
 #			include <GLES/gl.h>
 #		else
 #			include <GL/gl.h>
