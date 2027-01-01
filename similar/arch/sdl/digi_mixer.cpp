@@ -268,74 +268,37 @@ coeffs_halfband{{
 #endif
 ;
 
-// Fixed-point FIR filtering
-// Not optimal: consider optimization with 1/4, 1/2 band filters, and symmetric kernels
-static auto filter_fir(const unique_span<int8_t> signal_storage, const std::span<const int32_t, FILTER_LEN> coeffs)
+// Fixed-point FIR filtering, which also multiplies the sample rate by `factor`.
+//
+// Conceptually, `factor - 1` zeros are added after each input sample, and then
+// the filter smooths the result.  Since a zero does not contribute anything,
+// only compute the products of the others.
+template <std::size_t factor>
+static unique_span<int16_t> filter_fir(const std::span<const uint8_t> input, const std::span<const int32_t, FILTER_LEN> coeffs, const unsigned shift)
 {
-	const auto signal{signal_storage.span()};
-	const std::size_t outsize = signal.size();
-	unique_span<int16_t> result(outsize);
-	const auto output{result.span()};
-	// A FIR filter is just a 1D convolution
-	// Keep only signalLen samples
-	for (const auto nn : xrange(outsize))
+	/* Input samples that affect one output sample */
+	constexpr std::size_t taps = (FILTER_LEN + factor - 1) / factor;
+	/* Convert to signed.  The silence before the sound avoids a special case
+	 * for the first samples. */
+	unique_span<int16_t> signal_storage(taps - 1 + input.size());
+	const auto signal{signal_storage.get()};
+	std::ranges::transform(input, std::next(signal, taps - 1), [](const uint8_t v) -> int16_t { return v + INT8_MIN; });
+	unique_span<int16_t> result(input.size() * factor);
+	const auto output{result.get()};
+	for (std::size_t phase = 0; phase < factor; ++phase)
 	{
-		// Determine start/stop indices for convolved chunk
-		constexpr std::size_t coeffsLen = FILTER_LEN;
-		/* Avoid use of `std::max` here, since `nn + 1 < coeffsLen` would cause
-		 * unsigned subtraction to underflow.
-		 */
-		const std::size_t min_idx = (nn + 1 > coeffsLen ? nn + 1 - coeffsLen : 0u);
-		const std::size_t max_idx = nn;
-		if (min_idx > max_idx)
-			continue;
-
-		int32_t cur_output{0};  // Increase bit size for fixed point expansion
-		// Sum over each sample * coefficient in this column
-		for (const auto kk : xrange(min_idx, max_idx + 1))
+		/* In the order of the signal */
+		std::array<int32_t, taps> phase_coeffs{};
+		for (std::size_t i = 0; i * factor + phase < FILTER_LEN; ++i)
+			phase_coeffs[taps - 1 - i] = coeffs[i * factor + phase];
+		for (std::size_t ii = 0; ii < input.size(); ++ii)
 		{
-			const auto product = int32_t{signal[kk]} * coeffs[nn - kk];
-			cur_output = cur_output + product;
+			int32_t cur_output{0};  // Increase bit size for fixed point expansion
+			for (std::size_t i = 0; i < taps; ++i)
+				cur_output += phase_coeffs[i] * signal[ii + i];
+			// Save and fit back into int16.  The filter can overshoot with loud sounds.
+			output[ii * factor + phase] = static_cast<int16_t>(std::clamp<int32_t>(cur_output >> shift, INT16_MIN, INT16_MAX));
 		}
-
-		// Save and fit back into int16
-		output[nn] = static_cast<int16_t>(cur_output >> 8);  // Arithmetic shift
-	}
-	return result;
-}
-
-static auto upsample(const std::span<const uint8_t> input, const upscale_factor upFactor)
-{
-	const std::size_t factor = underlying_value(upFactor);
-	switch (upFactor)
-	{
-		case upscale_factor::from_11khz_to_44khz:
-#if DXX_BUILD_DESCENT == 2
-		case upscale_factor::from_22khz_to_44khz:
-#endif
-			break;
-		default:
-			cf_assert(false);
-	}
-	const auto upsampledLen = input.size() * factor;
-	/* Caution: `output` is sparsely initialized, so the value-initialization
-	 * from `make_unique` is necessary.  This site cannot be converted to
-	 * `make_unique_for_overwrite`.
-	 */
-	unique_span<int8_t> result(upsampledLen);
-	const auto output{result.span()};
-	using output_type = decltype(output)::value_type;
-	for (const auto ii : xrange(input.size()))
-	{
-		/* Assert that the minimum and maximum possible values in the input can
-		 * be represented in the output without truncation. */
-		using conversion_type = int16_t;
-		using input_type = decltype(input)::value_type;
-		constexpr int8_t convert_u8_to_s8{INT8_MIN};
-		static_assert(std::in_range<output_type>(conversion_type{input_type{0}} + convert_u8_to_s8));
-		static_assert(std::in_range<output_type>(conversion_type{input_type{UINT8_MAX}} + convert_u8_to_s8));
-		// Save input sample, convert to signed
-		output[ii*factor] = conversion_type{input[ii]} + convert_u8_to_s8;
 	}
 	return result;
 }
@@ -355,24 +318,19 @@ static auto replicateChannel(const unique_span<int16_t> input_storage, const std
 	return result;
 }
 
-static auto convert_audio(const std::span<const uint8_t> input, const std::size_t output_per_input, const upscale_factor upFactor)
+static auto convert_audio(const std::span<const uint8_t> input, const std::size_t output_per_input, [[maybe_unused]] const upscale_factor upFactor, const unsigned shift = 8)
 {
 	// We expect a 4x upscaling 11025 -> 44100
 	// But maybe 2x for d2x in some cases
-	auto &coeffs =
+	// There will be some uniform amplitude loss here, but less than -3dB
+	return replicateChannel(
 #if DXX_BUILD_DESCENT == 2
-		(upFactor == upscale_factor::from_22khz_to_44khz)
-		? coeffs_halfband
+		upFactor == upscale_factor::from_22khz_to_44khz
+		? filter_fir<2>(input, coeffs_halfband, shift)
 		/* Otherwise, assume upscale_factor::from_11khz_to_44khz */
 		:
 #endif
-		coeffs_quarterband;
-
-	return replicateChannel(
-	// First upsample
-	// Apply LPF filter to smooth out upscaled points
-	// There will be some uniform amplitude loss here, but less than -3dB
-		filter_fir(upsample(input, upFactor), coeffs),
+		filter_fir<4>(input, coeffs_quarterband, shift),
 		output_per_input);
 }
 
@@ -385,6 +343,22 @@ namespace sdl_native {
 
 static unique_span<uint8_t> convert_audio(const sound_effect sound_idx, const std::span<const uint8_t> data, const sound_sample_rate ssfreq)
 {
+#ifdef __EMSCRIPTEN__
+	/* In a browser, SDL needs up to 15 ms for a long sound, which is the time
+	 * of a whole frame.  This filter does the same in a fraction of it.
+	 * Unlike the emulation, it must not change the volume. */
+	switch (ssfreq)
+	{
+		case sound_sample_rate::_11k:
+			return emulate_soundblaster16::convert_audio(data, data.size() * underlying_value(upscale_factor::from_11khz_to_44khz) * MIX_OUTPUT_CHANNELS, upscale_factor::from_11khz_to_44khz, 7);
+#if DXX_BUILD_DESCENT == 2
+		case sound_sample_rate::_22k:
+			return emulate_soundblaster16::convert_audio(data, data.size() * underlying_value(upscale_factor::from_22khz_to_44khz) * MIX_OUTPUT_CHANNELS, upscale_factor::from_22khz_to_44khz, 8);
+#endif
+		default:
+			break;
+	}
+#endif
 	const int freq{underlying_value(ssfreq)};
 	SDL_AudioCVT cvt;
 	if (SDL_BuildAudioCVT(&cvt, AUDIO_U8, 1, freq, MIX_OUTPUT_FORMAT, MIX_OUTPUT_CHANNELS, digi_sample_rate) == -1)

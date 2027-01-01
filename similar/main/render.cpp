@@ -1071,11 +1071,7 @@ static void sort_seg_children(fvcvertptr &vcvertptr, const vms_vector &Viewer_ey
 
 static void add_obj_to_seglist(render_state_t &rstate, objnum_t objnum, segnum_t segnum)
 {
-	auto p = rstate.render_seg_map.emplace(segnum, render_state_t::per_segment_state_t{});
-	auto &o = p.first->second.objects;
-	if (p.second)
-		o.reserve(16);
-	o.emplace_back(render_state_t::per_segment_state_t::distant_object{objnum});
+	rstate.render_seg_map[segnum].objects.emplace_back(render_state_t::per_segment_state_t::distant_object{objnum});
 }
 
 using visited_twobit_array_t = visited_segment_mask_t<2>;
@@ -1549,7 +1545,10 @@ void render_mine(grs_canvas &canvas, const vms_vector &Viewer_eye, const vcsegid
 	auto &vcwallptr = Walls.vcptr;
 #endif
 	using std::advance;
-	render_state_t rstate;
+	/* Keeps its memory for the next frame */
+	static render_state_t rstate;
+	rstate.N_render_segs = 0;
+	rstate.render_seg_map.clear();
 	#ifndef NDEBUG
 	object_rendered = {};
 	#endif

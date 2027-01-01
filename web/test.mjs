@@ -607,7 +607,8 @@ const SCENARIOS = {
 		const page = await Page.open('quit', url + SOON);
 		await page.load(1);
 		await toMenu(page);
-		await page.key(...UP);
+		for (let i = 0; i < 7; i++)		// (debug versions have another entry below)
+			await page.key(...DOWN);
 		await page.key(...ENTER);
 		await sleep(700);
 		await page.screenshot('1-question');

@@ -103,8 +103,9 @@ for (const name of ['AudioContext', 'webkitAudioContext']) {
 	const Original = window[name];
 	if (Original)
 		window[name] = class extends Original {
-			constructor(...args) {
-				super(...args);
+			constructor(options) {
+				// The game's own rate, so that the browser converts it, and not the game
+				super({ ...options, sampleRate: 44100 });
 				audioContexts.push(this);
 			}
 		};

@@ -1926,7 +1926,8 @@ void ogl_loadbmtexture_f(grs_bitmap &rbm, const opengl_texture_filter texfilt, b
 	std::array<uint8_t, 300*1024> decodebuf;
 	if (bm->get_flag_mask(BM_FLAG_RLE))
 	{
-		decodebuf = {};
+		/* Not the whole buffer, which is much larger than most textures */
+		std::fill_n(decodebuf.begin(), std::min<std::size_t>(decodebuf.size(), bm_w * bm->bm_h), 0);
 		buf = decodebuf.data();
 		if (!bm_rle_expand{*bm}.loop(bm_w, bm_rle_expand_range{decodebuf}))
 		{
