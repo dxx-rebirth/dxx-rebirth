@@ -711,6 +711,42 @@ static void RegisterPlayer()
 	(void)lb;
 }
 
+#ifdef __EMSCRIPTEN__
+/* Players of the web version should get into the game quickly, so start with
+ * the last pilot, or create one.  They can change it in the main menu.
+ */
+static void load_last_pilot()
+{
+	static const std::array<file_extension_t, 1> types{{"plr"}};
+	auto &callsign = InterfaceUniqueState.PilotName;
+	if (*static_cast<const char *>(GameCfg.LastPlayer))
+		callsign = GameCfg.LastPlayer;
+	else
+		callsign = "player";
+	char filename[PATH_MAX];
+	snprintf(filename, sizeof(filename), PLAYER_DIRECTORY_STRING("%s.plr"), static_cast<const char *>(callsign));
+	if (!PHYSFS_exists(filename))
+	{
+		if (const auto list = PHYSFSX_findFiles(PLAYER_DIRECTORY_STRING(""), types); list && list[0])
+		{
+			/* The last pilot was deleted, but there are others */
+			RegisterPlayer();
+			return;
+		}
+		callsign = "player";
+		new_player_config();
+		write_player_file();
+	}
+	else if (read_player_file() != EZERO)
+	{
+		RegisterPlayer();
+		return;
+	}
+	InterfaceUniqueState.update_window_title();
+	WriteConfigFile(CGameCfg, GameCfg);
+}
+#endif
+
 static void input_config();
 
 // Draw Copyright and Version strings
@@ -817,7 +853,11 @@ window_event_result main_menu::event_handler(const d_event &event)
 		case event_type::window_created:
 			if (InterfaceUniqueState.PilotName[0u])
 				break;
+#ifdef __EMSCRIPTEN__
+			load_last_pilot();
+#else
 			RegisterPlayer();
+#endif
 			break;
 		case event_type::window_activated:
 #if DXX_BUILD_DESCENT == 2

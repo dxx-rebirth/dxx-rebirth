@@ -53,9 +53,14 @@ This plays both games in `thorium-browser`, or the Chromium based browser in
   1.1 runs on WebGL 1.  The shim transforms the vertices, and only draws when
   the texture or another state changes.  The `gles_shim=1` option of SCons uses
   it on other platforms as well, with OpenGL ES 2.
-* **Touch controls**: `web/touch.js` follows the fingers,
+* **Touch controls**: two D-pads, the left one for W, A, S and D, the right one
+  for the arrow keys.  `web/touch.js` follows the fingers,
   `similar/main/touch.cpp` adds them to the other controls and tells the page
-  what is on the screen.
+  what is on the screen.  Menus are tapped; some only accept Return, hence the
+  OK key.
+* **Pilots**: the game starts with the last one, or creates "player".  "Change
+  pilots" in the main menu has the list (`load_last_pilot()` in
+  `similar/main/menu.cpp`).
 * **Saved games** (`web/saves.js`): the game writes files into memory as usual.
   The page looks for changes every second and when it is hidden, and copies them
   to the browser's `localStorage`.  Recorded demos are not kept, as they are too

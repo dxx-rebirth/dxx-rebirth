@@ -53,8 +53,6 @@ enum class button : unsigned
 	bomb,
 	slide_up,
 	slide_down,
-	bank_left,
-	bank_right,
 	next_primary,
 	next_secondary,
 	map,
@@ -69,15 +67,39 @@ struct button_event
 	bool down;
 };
 
-/* A quick drag turns the ship as fast as it can for a while.  Limited, or it
- * would still turn long after the finger stopped.
- */
-constexpr float max_pending_turn{.3f};
+struct direction
+{
+	float x, y;
+	explicit operator bool() const
+	{
+		return x || y;
+	}
+};
+
+struct direction_pad
+{
+	direction held, tapped;
+	void set(const direction d)
+	{
+		held = d;
+		if (d)
+			tapped = d;
+	}
+	/* A tap that is shorter than a frame counts for one frame */
+	direction take()
+	{
+		const auto d = std::exchange(tapped, {});
+		return held ? held : d;
+	}
+};
+
+/* Like the keyboard, see `adjust_ramped_keyboard_field`: a turn needs this
+ * many seconds to reach the full speed, so that short taps can aim. */
+constexpr float turn_ramp{.15f};
 
 static std::vector<button_event> Events;
-static float Stick_x, Stick_y;
-/* Seconds of turning at full speed */
-static float Turn_x, Turn_y;
+static direction_pad Move_pad, Turn_pad;
+static float Turn_speed;
 static web_screen Screen;
 static bool Text_changed;
 static std::string Text;
@@ -104,10 +126,6 @@ static uint8_t &button_state(control_info &Controls, const button b)
 			return state.btn_slide_up;
 		case button::slide_down:
 			return state.btn_slide_down;
-		case button::bank_left:
-			return state.btn_bank_left;
-		case button::bank_right:
-			return state.btn_bank_right;
 		case button::next_primary:
 			return state.cycle_primary;
 		case button::next_secondary:
@@ -138,14 +156,6 @@ static bool is_single_action(const button b)
 		default:
 			return false;
 	}
-}
-
-static fix take_turn(float &pending, const fix frametime)
-{
-	const auto limit = f2fl(frametime);
-	const auto now = std::clamp(pending, -limit, limit);
-	pending = std::clamp(pending - now, -max_pending_turn, max_pending_turn);
-	return fl2f(now);
 }
 
 static newmenu_item *find_active_text_field(window *const front)
@@ -195,12 +205,16 @@ void touch_add_controls(control_info &Controls, const fix frametime)
 	}
 	Events.erase(Events.begin(), Events.begin() + handled);
 
-	Controls.forward_thrust_time += fl2f(Stick_y * f2fl(frametime));
-	Controls.sideways_thrust_time += fl2f(Stick_x * f2fl(frametime));
+	const auto seconds = f2fl(frametime);
+	const auto move = Move_pad.take();
+	Controls.forward_thrust_time += fl2f(move.y * seconds);
+	Controls.sideways_thrust_time += fl2f(move.x * seconds);
+	const auto turn = Turn_pad.take();
+	Turn_speed = turn ? std::min(Turn_speed + seconds / turn_ramp, 1.f) : 0;
 	/* Unlike for the heading, half of the time is the limit of the pitch
 	 * without the cheat or option that unlocks it. */
-	Controls.heading_time += take_turn(Turn_x, frametime);
-	Controls.pitch_time += take_turn(Turn_y, frametime / 2);
+	Controls.heading_time += fl2f(turn.x * Turn_speed * seconds);
+	Controls.pitch_time += fl2f(turn.y * Turn_speed * seconds / 2);
 }
 
 void touch_update_page()
@@ -240,7 +254,7 @@ void touch_update_page()
 	if (Screen != screen)
 	{
 		Events.clear();
-		Turn_x = Turn_y = 0;
+		Move_pad = Turn_pad = {};
 	}
 	Screen = screen;
 	last_controls = controls;
@@ -268,18 +282,16 @@ void touch_update_resolution()
 
 extern "C" {
 
-/* Both from -1 to 1, right and forward */
-EMSCRIPTEN_KEEPALIVE void web_stick(const float x, const float y)
+/* The directions that are held, each from -1 to 1: right and forward */
+EMSCRIPTEN_KEEPALIVE void web_move(const float x, const float y)
 {
-	Stick_x = x;
-	Stick_y = y;
+	Move_pad.set({x, y});
 }
 
-/* In seconds of turning at full speed, right and up */
+/* Right, and up like the arrow key, which turns the nose down */
 EMSCRIPTEN_KEEPALIVE void web_turn(const float x, const float y)
 {
-	Turn_x += x;
-	Turn_y += y;
+	Turn_pad.set({x, y});
 }
 
 EMSCRIPTEN_KEEPALIVE void web_button(const unsigned which, const int down)

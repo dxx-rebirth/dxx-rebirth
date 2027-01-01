@@ -138,6 +138,11 @@ window_event_result mouse_button_handler(const SDL_MouseButtonEvent *const mbe)
 
 	const auto now = timer_query();
 	const auto button = button_remap[button_idx];
+#ifdef __EMSCRIPTEN__
+	/* A finger comes without a movement from its last position */
+	Mouse.x = mbe->x;
+	Mouse.y = mbe->y;
+#endif
 	const auto mbe_state = mbe->state;
 	Mouse.cursor_time = now;
 

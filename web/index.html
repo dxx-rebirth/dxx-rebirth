@@ -177,27 +177,72 @@
 	body.screen-game .key.in-game, body.screen-map .key.in-map, body:not(.playing) .key.in-menu {
 		display: flex;
 	}
-	body:not(.has-afterburner) #afterburner, body:not(.has-headlight) #headlight, body:not(.descent2) #guidebot {
+	body:not(.has-afterburner) #afterburner, body:not(.has-headlight) #headlight, body:not(.descent2) #guidebot, body.screen-text #accept {
 		display: none !important;
+	}
+	/* The D-pads are below the thumbs, and the keys for the right thumb above the right one */
+	.pad {
+		--size: calc(var(--key) * 3);
+		display: none;
+		position: absolute;
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+		width: var(--size);
+		height: var(--size);
+		grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+		color: #fff;
+		text-shadow: 0 0 3px #000;
+		pointer-events: auto;
+	}
+	body.playing .pad {
+		display: grid;
+	}
+	/* Nobody hits a D-pad exactly without looking */
+	.pad::before {
+		content: '';
+		position: absolute;
+		inset: -4px calc(var(--edge) * -1) calc(var(--edge) * -1);
+	}
+	#move { left: calc(var(--edge) + env(safe-area-inset-left)); }
+	#turn { right: calc(var(--edge) + env(safe-area-inset-right)); }
+	.pad div {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		border: 1px solid #f0b060a0;
+		background: #30180050;
+		font-size: 18px;
+		pointer-events: none;
+	}
+	.pad .n { grid-area: 1 / 2; border-bottom: 0; border-radius: 12px 12px 0 0; }
+	.pad .w { grid-area: 2 / 1; border-right: 0; border-radius: 12px 0 0 12px; }
+	.pad .c { grid-area: 2 / 2; border: 0; font-size: 10px; }
+	.pad .e { grid-area: 2 / 3; border-left: 0; border-radius: 0 12px 12px 0; }
+	.pad .s { grid-area: 3 / 2; border-top: 0; border-radius: 0 0 12px 12px; }
+	.pad.up .n, .pad.left .w, .pad.right .e, .pad.down .s {
+		background: #f0b060c0;
 	}
 	#actions {
 		position: absolute;
 		right: calc(var(--edge) + env(safe-area-inset-right));
-		bottom: calc(var(--edge) + env(safe-area-inset-bottom));
-		display: grid;
-		grid-template: repeat(4, var(--key)) / repeat(4, var(--key));
-		gap: 6px;
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom) + var(--key) * 3 + 10px);
+		display: flex;
+		align-items: center;
+		gap: 8px;
 		pointer-events: none;
 	}
-	#fire_primary { grid-area: 3 / 3 / 5 / 5; width: auto; height: auto; font-size: 18px; }
-	#fire_secondary { grid-area: 2 / 2 / 4 / 3; width: auto; height: calc(var(--key) * 1.5); align-self: center; font-size: 10px; border-radius: 40%; }
-	#flare { grid-area: 4 / 2; }
-	#bomb { grid-area: 4 / 1; }
-	#slide_up { grid-area: 1 / 4; }
-	#slide_down { grid-area: 2 / 4; }
-	#bank_left { grid-area: 1 / 3; }
-	#bank_right { grid-area: 2 / 3; }
-	#afterburner { grid-area: 3 / 1; }
+	#actions .key {
+		--small: calc(var(--key) * 0.85);
+		width: var(--small);
+		height: var(--small);
+		font-size: 10px;
+	}
+	#actions .wide {
+		width: calc(var(--key) * 1.5 - 4px);
+		height: var(--key);
+		border-radius: 16px;
+		font-size: 13px;
+	}
 
 	.bar {
 		position: absolute;
@@ -213,43 +258,6 @@
 	}
 	#left { left: calc(var(--edge) + env(safe-area-inset-left)); }
 	#right { right: calc(var(--edge) + env(safe-area-inset-right)); }
-
-	/* Appears under the thumb. Until then, it shows where that is possible */
-	#stick {
-		--size: calc(var(--key) * 2.4);
-		display: none;
-		position: absolute;
-		left: calc(var(--edge) + env(safe-area-inset-left) + var(--size) / 2 + 8px);
-		bottom: calc(var(--edge) + env(safe-area-inset-bottom) + var(--size) / 2 + 8px);
-		pointer-events: none;
-	}
-	body.playing #stick {
-		display: block;
-	}
-	#stick::before {
-		content: '';
-		position: absolute;
-		width: var(--size);
-		height: var(--size);
-		translate: -50% -50%;
-		box-sizing: border-box;
-		border: 1px solid #f0b060a0;
-		border-radius: 50%;
-		background: radial-gradient(#30180010, #30180060);
-	}
-	#knob {
-		position: absolute;
-		width: var(--key);
-		height: var(--key);
-		margin: calc(var(--key) / -2);
-		box-sizing: border-box;
-		border: 1px solid #f0b060;
-		border-radius: 50%;
-		background: #805020a0;
-	}
-	#stick.held #knob {
-		background: #f0b060c0;
-	}
 
 	/* The phone's keyboard only opens for text fields of the page */
 	#text {
@@ -294,17 +302,20 @@
 	</div>
 
 	<div id="touch">
-		<div id="stick"><div id="knob"></div></div>
+		<div id="move" class="pad">
+			<div class="n">▲</div><div class="w">◀</div><div class="c">MOVE</div><div class="e">▶</div><div class="s">▼</div>
+		</div>
+		<div id="turn" class="pad">
+			<div class="n">▲</div><div class="w">◀</div><div class="c">TURN</div><div class="e">▶</div><div class="s">▼</div>
+		</div>
 		<div id="actions">
-			<div id="bank_left" class="key in-game">ROLL<br>↺</div>
-			<div id="bank_right" class="key in-game">ROLL<br>↻</div>
-			<div id="slide_up" class="key in-game in-map">UP<br>▲</div>
-			<div id="slide_down" class="key in-game in-map">DOWN<br>▼</div>
 			<div id="afterburner" class="key in-game">BURN</div>
 			<div id="bomb" class="key in-game">BOMB</div>
 			<div id="flare" class="key in-game">FLARE</div>
-			<div id="fire_secondary" class="key in-game">MISSILE</div>
-			<div id="fire_primary" class="key in-game">FIRE</div>
+			<div id="fire_primary" class="key wide in-game">FIRE</div>
+			<div id="fire_secondary" class="key wide in-game">MISSILE</div>
+			<div id="slide_up" class="key wide in-map">UP</div>
+			<div id="slide_down" class="key wide in-map">DOWN</div>
 		</div>
 		<div id="left" class="bar">
 			<div id="escape" class="key in-game in-map in-menu"><span id="escapetext">MENU</span></div>
@@ -312,6 +323,7 @@
 			<div id="guidebot" class="key in-game">GUIDE</div>
 		</div>
 		<div id="right" class="bar">
+			<div id="accept" class="key in-menu">OK</div>
 			<div id="headlight" class="key in-game">LIGHT</div>
 			<div id="next_primary" class="key in-game">GUN ▸</div>
 			<div id="next_secondary" class="key in-game">MISL ▸</div>
@@ -330,14 +342,14 @@
 			<button class="game" id="game2">Descent II<small>Demo · @SIZE2@ MB</small></button>
 			<small>
 				<span class="keyboard">
-					Turn: mouse or arrow keys · Move: A, Z, Q, E and the number pad<br>
+					Move: W, A, S, D · Turn: mouse or arrow keys · Roll: Q, E<br>
 					Fire: left mouse button or Ctrl · Missile: right mouse button or Space<br>
 					Flare: F · Map: Tab · Game menu: Escape · Help: F1<br>
 					You can change the keys in the options. Gamepads work, too.
 				</span>
 				<span class="fingers">
-					Left thumb: move, forward and sideways<br>
-					Right thumb: drag anywhere to turn, also from the fire buttons<br>
+					Left pad: fly forward, backward and sideways<br>
+					Right pad: turn. Up turns the nose down, as in the original<br>
 					MENU has the options, and saves and loads games
 				</span><br><br>
 				<span id="saves">

@@ -259,7 +259,6 @@ function check(what, condition) {
 const ENTER = ['Enter', 'Enter', 13], ESCAPE = ['Escape', 'Escape', 27], DOWN = ['ArrowDown', 'ArrowDown', 40],
 	UP = ['ArrowUp', 'ArrowUp', 38], PAUSE = ['Pause', 'Pause', 19], TAB = ['Tab', 'Tab', 9];
 const PHONE = { width: 844, height: 390 };
-const PILOT = 'tester';
 
 const SOON = '?arg=-notitles';		// (without the titles, to save time)
 
@@ -294,13 +293,18 @@ async function changes(page, what, action, least = 3, lines = 30) {
 	check(`the picture changes: ${what} (${much.toFixed(1)})`, much >= least);
 }
 
-async function toMenu(page, name = PILOT) {
-	await page.untilScreen('text');
-	for (let i = 0; i < 8; i++)
-		await page.key('Backspace', 'Backspace', 8, 40);
-	await page.type(name);
-	await page.key(...ENTER);
+const HAS_PILOT = `(() => {
+	const folder = '/home/web_user/.d' + (document.body.classList.contains('descent2') ? 2 : 1) + 'x-rebirth';
+	return [folder, folder + '/Players'].some((path) => {
+		try { return Module.FS.readdir(path).some((name) => name.endsWith('.plr')); } catch { return false; }
+	});
+})()`;
+
+// The game creates the first pilot by itself, just before the menu appears
+async function toMenu(page) {
+	await page.until('the pilot', HAS_PILOT);
 	await page.untilScreen('menu');
+	await sleep(700);
 }
 
 // From the main menu into the first level. Harder means less time to escape
@@ -351,7 +355,7 @@ async function play({ url }, game) {
 	check('WebGL 1, not 2', await page.eval(`!!canvas.getContext('webgl') && !canvas.getContext('webgl2')`));
 	await sleep(1500);
 	await page.screenshot('1-title');
-	for (let i = 0; i < 10 && await page.screen() !== 'text'; i++) {
+	for (let i = 0; i < 10 && !await page.eval(HAS_PILOT); i++) {
 		await page.key(...ESCAPE);
 		await sleep(700);
 	}
@@ -359,7 +363,7 @@ async function play({ url }, game) {
 	await page.screenshot('2-menu');
 	await toLevel(page);
 	await page.screenshot('3-level');
-	await changes(page, 'flying forward', () => page.key('a', 'KeyA', 65, 1000));
+	await changes(page, 'flying forward', () => page.key('w', 'KeyW', 87, 1000));
 	await changes(page, 'turning', () => page.key('ArrowRight', 'ArrowRight', 39, 500));
 	await changes(page, 'firing', () => page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Control',
 		code: 'ControlLeft', windowsVirtualKeyCode: 17 }).then(() => sleep(400)), 0.3);
@@ -382,77 +386,100 @@ async function play({ url }, game) {
 	return page;
 }
 
-// With fingers
+// With fingers only, as a phone has no other way
 async function touch({ url }, game) {
 	const page = await Page.open(`touch${game}`, url + SOON, { mobile: PHONE });
+	const tap = async (x, y) => { await page.tapAt({ x, y }); await sleep(900); };
+	const tapKey = async (id) => page.tapAt(await page.center(id));
+	// The middle of an arrow
+	const arrow = async (pad, side) => page.eval(`(() => { const r = document.querySelector('#${pad} .${side}').getBoundingClientRect();
+		return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+	const holdKeys = async (ms, ...at) => {
+		await page.touch('touchStart', ...at.map((point, id) => ({ ...point, id })));
+		await sleep(ms);
+		await page.touch('touchEnd');
+	};
+	const enterText = async (text) => {
+		await page.untilScreen('text');
+		check('the text field is there', await page.eval(`getComputedStyle(document.getElementById('text')).display !== 'none'`));
+		await page.eval(`(() => { const t = document.getElementById('textfield'); t.value = '${text}';
+			t.dispatchEvent(new Event('input')); })()`);
+		await sleep(300);
+		await page.tapAt(await page.eval(`(() => { const r = document.querySelector('#text button').getBoundingClientRect();
+			return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`));
+	};
 	await page.load(game);
-	await page.untilScreen('text');
-	await page.screenshot('1-pilot');
-	check('the text field is there', await page.eval(`getComputedStyle(document.getElementById('text')).display !== 'none'`));
-	await page.eval(`(() => { const t = document.getElementById('textfield'); t.value = 'Fing er';
-		t.dispatchEvent(new Event('input')); })()`);
-	await sleep(300);
-	await page.tapAt(await page.eval(`(() => { const r = document.querySelector('#text button').getBoundingClientRect();
-		return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`));
-	await page.untilScreen('menu');
-	await untilStored(page, `/^d${game}x\\.(Players\\/)?fing_er\\.plr$/i`);
-	await page.screenshot('2-menu');
-	await toLevel(page);				// (real keys hide the controls, the next touch brings them back)
-	check('keys hide the controls', !await page.eval(`document.body.classList.contains('touch')`));
-	await page.tapAt({ x: 600, y: 100 });
+	await toMenu(page);
+	await untilStored(page, `/^d${game}x\\.(Players\\/)?player\\.plr$/`);
+	await page.screenshot('1-menu');
+	if (game === 1) {
+		await tap(390, 203);			// change pilots
+		await tap(405, 155);			// create new
+		await enterText('Fing er');
+		await page.untilScreen('menu');
+		await untilStored(page, `/^d1x\\.(Players\\/)?fing_er\\.plr$/i`);
+		await sleep(700);
+	}
+	await tap(380, 155);				// new game
+	await page.screenshot('2-first-level');
+	await tapKey('accept');
+	await sleep(900);
+	await tap(380, 200);				// difficulty
+	await page.screenshot('2-briefing');
+	await tap(420, 200);				// the whole text at once
+	await tapKey('escape');
+	await page.untilScreen('game');
+	await sleep(700);
 	await page.screenshot('3-level');
 	const at = (await page.eval(`[...document.querySelectorAll('.key')].filter((key) => key.offsetWidth).map((key) => key.id)`));
-	check(`the buttons are there: ${at}`, ['fire_primary', 'fire_secondary', 'flare', 'bomb', 'map', 'escape'].every((id) => at.includes(id)));
-	check('only buttons that work', at.includes('guidebot') === (game === 2) && !at.includes('afterburner') && !at.includes('headlight'));
+	check(`the buttons are there: ${at}`, ['fire_primary', 'fire_secondary', 'flare', 'bomb', 'next_primary', 'next_secondary', 'map', 'escape'].every((id) => at.includes(id)));
+	check('only buttons that work', at.includes('guidebot') === (game === 2) && !at.includes('afterburner') && !at.includes('headlight') && !at.includes('accept'));
 
-	await changes(page, 'stick', async () => {
-		await page.touch('touchStart', { x: 130, y: 260 });
-		await page.touch('touchMove', { x: 130, y: 200 });
-		await sleep(900);
-		await page.screenshot('4-stick');
-		await page.touch('touchEnd');
+	// (pitch first, as the ship soon levels out by itself)
+	for (const [pad, side] of [['turn', 'n'], ['turn', 's'], ['turn', 'w'], ['turn', 'e'], ['move', 'n'], ['move', 's'], ['move', 'w'], ['move', 'e']]) {
+		await changes(page, `${pad} ${side}`, async () => {
+			await page.touch('touchStart', await arrow(pad, side));
+			await sleep(500);
+			await page.screenshot(`4-${pad}-${side}`);
+			const held = await page.eval(`document.getElementById('${pad}').className`);
+			check(`lights up: ${held}`, held === 'pad ' + { n: 'up', s: 'down', w: 'left', e: 'right' }[side]);
+			await page.touch('touchEnd');
+		}, 1);
+		check('released', await page.eval(`document.getElementById('${pad}').className`) === 'pad');
+	}
+	await changes(page, 'both pads and firing', async () => {
+		await holdKeys(500, await arrow('move', 'n'), await arrow('turn', 'w'), await page.center('fire_primary'));
 	});
-	await changes(page, 'drag', async () => {		// (the finger stays long enough to see most of the turn)
-		await page.touch('touchStart', { x: 500, y: 180 });
-		for (let x = 500; x <= 640; x += 20) {
-			await page.touch('touchMove', { x, y: 180 });
-			await sleep(16);
-		}
-		await page.touch('touchEnd');
-		await sleep(300);
-	});
-	// Dragging from the fire button turns as well, with the stick held
-	const fire = await page.center('fire_primary');
-	await changes(page, 'drag while firing and flying', async () => {
-		await page.touch('touchStart', { x: 130, y: 260, id: 0 }, { ...fire, id: 1 });
-		for (let i = 0; i < 12; i++) {
-			await page.touch('touchMove', { x: 130, y: 300, id: 0 }, { x: fire.x - 12 * i, y: fire.y, id: 1 });
-			await sleep(16);
-		}
-		await page.screenshot('5-drag-fire');
-		await page.touch('touchEnd');
-	});
+	// Slide from one direction to another, beyond the edge
+	const right = await arrow('turn', 'e'), left = await arrow('turn', 'w');
+	await page.touch('touchStart', right);
+	await page.touch('touchMove', { x: left.x - 60, y: left.y - 60 });
+	await sleep(50);
+	check('slides', await page.eval(`document.getElementById('turn').className`) === 'pad left up');
+	await page.touch('touchEnd');
 	await sleep(500);
 	// Shorter than one frame
 	await page.tapAt(await page.center('map'), 0);
 	await page.untilScreen('map');
 	await page.screenshot('6-map');
-	await changes(page, 'the map turns', async () => {
-		await page.touch('touchStart', { x: 500, y: 180 });
-		for (let x = 500; x <= 620; x += 20) {
-			await page.touch('touchMove', { x, y: 180 });
-			await sleep(16);
-		}
-		await page.touch('touchEnd');
-		await sleep(300);
-	}, 0.5);
-	await page.tapAt(await page.center('escape'));
+	await changes(page, 'the map turns', async () => holdKeys(500, await arrow('turn', 'w')), 0.3);
+	await tapKey('escape');
 	await page.untilScreen('game');
-	await page.tapAt(await page.center('escape'));
+	await tapKey('escape');
 	await page.untilScreen('menu');
 	await page.screenshot('7-game-menu');
-	await page.tapAt(await page.center('escape'));
+	await tap(422, 212);				// save
+	await page.screenshot('7-save');
+	await tapKey('accept');				// the first slot
+	await enterText('one');
 	await page.untilScreen('game');
+	await untilStored(page, `/^d${game}x\\..*\\.sg0$/`);
+
+	// A keyboard may be connected
+	await page.key('w', 'KeyW', 87);
+	check('keys hide the controls', !await page.eval(`document.body.classList.contains('touch')`));
+	await tap(600, 100);
+	check('touches show them', await page.eval(`document.body.classList.contains('touch')`));
 
 	// Turn the phone
 	await page.send('Emulation.setDeviceMetricsOverride', { width: PHONE.height, height: PHONE.width, deviceScaleFactor: 2,
@@ -464,6 +491,14 @@ async function touch({ url }, game) {
 	await page.tapAt(await page.center('escape'));
 	await page.untilScreen('menu');
 	await page.screenshot('9-portrait-menu');
+	if (game === 1) {
+		await page.goto(url + SOON);
+		await page.load(1);
+		await toMenu(page);
+		await untilStored(page, '/descent\\.cfg$/');
+		const config = await page.eval(`Module.FS.readFile('/home/web_user/.d1x-rebirth/descent.cfg', { encoding: 'utf8' })`);
+		check('the last pilot is used again', /LastPlayer=fing_er/i.test(config));
+	}
 	return page;
 }
 
@@ -485,10 +520,9 @@ const SCENARIOS = {
 		const exported = await page.eval('Saves.exportFile().text()');
 		await page.goto(url + SOON);
 		await page.load(1);
-		await page.untilScreen('menu');
+		await toMenu(page);
+		await sleep(1500);
 		await page.screenshot('1-reloaded');
-		await page.key(...ENTER);			// the list of pilots, with the last one selected
-		await sleep(700);
 		check(`the same files: ${before} / ${await keys(page)}`, JSON.stringify(await keys(page)) === JSON.stringify(before));
 		await page.key(...DOWN);
 		await page.key(...ENTER);
@@ -521,7 +555,8 @@ const SCENARIOS = {
 		for (const bad of ['', '{}', '{"descent":1,"files":{"other":"YQ=="}}', '{"descent":1,"files":{"d1x.../../x":"YQ=="}}'])
 			check(`refuses ${bad}`, await page.eval(`(() => { try { Saves.importFile(${JSON.stringify(bad)}); } catch { return true; } return false; })()`));
 		await page.load(2);
-		await page.untilScreen('text');
+		await toMenu(page);
+		check('a new pilot', (await keys(page)).some((key) => /^d2x.*player\.plr$/.test(key)));
 		return page;
 	},
 
@@ -599,8 +634,10 @@ const SCENARIOS = {
 		await page.key(...ESCAPE);
 		await sleep(700);
 		await page.screenshot('4-menu');
-		await page.clickAt(0.4, 0.43);		// options
-		await sleep(700);
+		await changes(page, 'options', async () => {
+			await page.clickAt(0.4, 0.475);
+			await sleep(700);
+		}, 1, 54);
 		await page.screenshot('5-options');
 		return page;
 	},
@@ -623,7 +660,7 @@ const SCENARIOS = {
 			await page.screenshot(`3-${i}`);
 		}
 		await page.untilScreen('game');
-		await changes(page, 'flying in the next level', () => page.key('a', 'KeyA', 65, 1000));
+		await changes(page, 'flying in the next level', () => page.key('w', 'KeyW', 87, 1000));
 		await page.screenshot('4-next');
 		return page;
 	},
@@ -640,7 +677,7 @@ const SCENARIOS = {
 			await sleep(600);
 		}
 		await page.key('ArrowUp', 'ArrowUp', 38, 400);
-		const forward = { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 };
+		const forward = { key: 'w', code: 'KeyW', windowsVirtualKeyCode: 87 };
 		await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...forward });
 		await page.until('the robots win', `Touch.getScreen() !== 'game'`, 150);
 		await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...forward });
@@ -689,7 +726,7 @@ const SCENARIOS = {
 		server.state.missing = null;
 		page.errors.length = 0;				// (the 404 is one)
 		await page.eval(`document.getElementById('retry').click()`);
-		await page.untilScreen('text');
+		await toMenu(page);
 		await page.eval(`canvas.getContext('webgl').getExtension('WEBGL_lose_context').loseContext()`);
 		await page.until('the message', `document.body.classList.contains('message')`, 10);
 		check('lost', /graphics/.test(await page.message()));

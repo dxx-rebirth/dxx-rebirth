@@ -1,25 +1,23 @@
 // Touch controls. index.html has the keys and how they look, similar/main/touch.cpp handles them in the game.
 // Part of DXX-Rebirth's web version, based on No Gravity's.
 //
-// Every finger is tracked on its own. What it does depends on where it starts: on a key, in the left part of the
-// screen (stick, which appears under the thumb), or anywhere else (turns the ship).
+// Every finger is tracked on its own. What it does depends on where it starts: on a key, or on one of the two
+// D-pads. The left one is for moving, like W, A, S and D, the right one for turning, like the arrow keys.
 
 'use strict';
 
 const Touch = (() => {
 	// Keep in sync with `button` in similar/main/touch.cpp
-	const BUTTONS = ['fire_primary', 'fire_secondary', 'flare', 'bomb', 'slide_up', 'slide_down', 'bank_left',
-		'bank_right', 'next_primary', 'next_secondary', 'map', 'afterburner', 'headlight'];
-	const KEYS = { escape: 0, guidebot: 2 };		// keep in sync with web_key()
+	const BUTTONS = ['fire_primary', 'fire_secondary', 'flare', 'bomb', 'slide_up', 'slide_down',
+		'next_primary', 'next_secondary', 'map', 'afterburner', 'headlight'];
+	const KEYS = { escape: 0, accept: 1, guidebot: 2 };		// keep in sync with web_key()
 	const SCREENS = ['menu', 'game', 'map', 'text'];	// keep in sync with web_screen in common/include/web.h
-	const STICK_PART = 0.4;			// of the width
-	const DEAD_ZONE = 0.08;
-	// Seconds of turning at full speed for a drag over the shorter side of the screen. A whole turn takes 2.6 s
-	const TURN = 1.2;
+	const DEAD_ZONE = 0.2;			// around the middle of a D-pad, of the distance to its edge
+	const DIAGONAL = Math.sin(Math.PI / 8);	// all eight directions are equally wide
 
 	const $ = (id) => document.getElementById(id);
 	const body = document.body.classList;
-	const fingers = new Map();		// pointer id -> { key, turns, x, y }, or { stick, x, y }
+	const fingers = new Map();		// pointer id -> { key } or { pad }
 	let game = null;
 	let screen = 'menu';
 
@@ -34,58 +32,41 @@ const Touch = (() => {
 			game.key(KEYS[key]);
 	}
 
-	function moveStick(finger, event) {
-		const radius = $('knob').offsetWidth * 0.85;
-		let x = (event.clientX - finger.x) / radius, y = (event.clientY - finger.y) / radius;
-		const length = Math.hypot(x, y);
-		if (length > 1) {
-			x /= length;
-			y /= length;
-		}
-		$('knob').style.translate = `${x * radius}px ${y * radius}px`;
-		const limited = Math.min(length, 1);
-		// From 0 behind the dead zone, and finer around the middle
-		const scale = limited > DEAD_ZONE ? ((limited - DEAD_ZONE) / (1 - DEAD_ZONE)) ** 1.3 / limited : 0;
-		game.stick(x * scale, -y * scale);
+	// Right and up are positive
+	function press(pad, x, y) {
+		const { classList } = $(pad);
+		classList.toggle('right', x > 0);
+		classList.toggle('left', x < 0);
+		classList.toggle('up', y > 0);
+		classList.toggle('down', y < 0);
+		game[pad](x, y);
 	}
 
-	function releaseStick() {
-		const { style, classList } = $('stick');
-		style.left = style.top = style.bottom = '';
-		classList.remove('held');
-		$('knob').style.translate = '';
-		game.stick(0, 0);
+	// The finger may leave the D-pad, and still chooses the direction
+	function movePad(pad, event) {
+		const box = $(pad).getBoundingClientRect();
+		const x = event.clientX - box.left - box.width / 2, y = box.top + box.height / 2 - event.clientY;
+		const length = Math.hypot(x, y);
+		const direction = (value) => length > box.width / 2 * DEAD_ZONE && Math.abs(value) > length * DIAGONAL ? Math.sign(value) : 0;
+		press(pad, direction(x), direction(y));
 	}
 
 	function onDown(event) {
-		const key = event.target.closest('.key')?.id;
+		const key = event.target.closest('.key')?.id, pad = event.target.closest('.pad')?.id;
 		if (!key && !isPlaying())
 			return;
 		event.preventDefault();
+		if ((!key && !pad) || [...fingers.values()].some((finger) => pad && finger.pad === pad))
+			return;
 		// The same finger may move anywhere
 		try {
 			$('touch').setPointerCapture(event.pointerId);
 		} catch {}			// it was so short that it's already over, and pointerup follows
-		const { clientX: x, clientY: y } = event;
-		if (key) {
-			fingers.set(event.pointerId, { key, turns: key.startsWith('fire'), x, y });
+		fingers.set(event.pointerId, { key, pad });
+		if (key)
 			hold(key, true);
-			return;
-		}
-		const box = $('touch').getBoundingClientRect();
-		if (x < box.left + box.width * STICK_PART) {
-			if ([...fingers.values()].some(({ stick }) => stick))
-				return;
-			const finger = { stick: true, x, y };
-			fingers.set(event.pointerId, finger);
-			const { style, classList } = $('stick');
-			style.left = `${x - box.left}px`;
-			style.top = `${y - box.top}px`;
-			style.bottom = 'auto';
-			classList.add('held');
-			moveStick(finger, event);
-		} else
-			fingers.set(event.pointerId, { turns: true, x, y });
+		else
+			movePad(pad, event);
 	}
 
 	function onMove(event) {
@@ -93,14 +74,8 @@ const Touch = (() => {
 		if (!finger)
 			return;
 		event.preventDefault();
-		if (finger.stick)
-			moveStick(finger, event);
-		else if (finger.turns) {
-			const scale = TURN / Math.min(innerWidth, innerHeight);
-			game.turn((event.clientX - finger.x) * scale, (event.clientY - finger.y) * scale);
-			finger.x = event.clientX;
-			finger.y = event.clientY;
-		}
+		if (finger.pad)
+			movePad(finger.pad, event);
 	}
 
 	function release(id) {
@@ -108,9 +83,9 @@ const Touch = (() => {
 		if (!finger)
 			return;
 		fingers.delete(id);
-		if (finger.stick)
-			releaseStick();
-		else if (finger.key)
+		if (finger.pad)
+			press(finger.pad, 0, 0);
+		else
 			hold(finger.key, false);
 	}
 

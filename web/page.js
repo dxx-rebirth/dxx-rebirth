@@ -277,7 +277,7 @@ async function start(which) {
 			body.remove('loading');
 			canvas.focus();
 			Touch.init({
-				stick: Module._web_stick,
+				move: Module._web_move,
 				turn: Module._web_turn,
 				button: Module._web_button,
 				key: Module._web_key,
