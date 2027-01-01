@@ -1328,7 +1328,7 @@ public:
 		}
 	template <typename Self>
 		[[nodiscard]]
-		auto end(this Self &self, DXX_VALPTRIDX_REPORT_STANDARD_LEADER_COMMA_N_DECL_VARS)
+		auto end(this Self &self DXX_VALPTRIDX_REPORT_STANDARD_LEADER_COMMA_L_DECL_VARS)
 		{
 			using P = typename base_type::template propagate_const<Self, Pm, Pc>;
 			auto &a{self.get_array()};

@@ -74,6 +74,7 @@ char copyright[] = "DESCENT II  COPYRIGHT (C) 1994-1996 PARALLAX SOFTWARE CORPOR
 #include "palette.h"
 #include "args.h"
 #include "bench.h"
+#include "web.h"
 #include "titles.h"
 #include "text.h"
 #include "gamefont.h"
@@ -448,6 +449,9 @@ namespace {
 
 static int main(int argc, char *argv[])
 {
+#ifdef __EMSCRIPTEN__
+	const web_session session;
+#endif
 	if (!PHYSFSX_init(argc, argv))
 		return 1;
 	con_init();  // Initialise the console
@@ -602,6 +606,12 @@ static int main(int argc, char *argv[])
 	}
 	
 	ReadConfigFile(CGameCfg, GameCfg);
+#ifdef __EMSCRIPTEN__
+	/* The page decides about these, and the browser always synchronizes */
+	Game_screen_mode = web_get_page_size();
+	CGameCfg.WindowMode = true;
+	CGameCfg.VSync = true;
+#endif
 
 	PHYSFSX_addArchiveContent();
 

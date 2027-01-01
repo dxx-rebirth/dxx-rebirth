@@ -96,6 +96,13 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include <memory>
 #include <utility>
 
+/* Browsers can't use UDP */
+#if DXX_USE_UDP && !defined(__EMSCRIPTEN__)
+#define DXX_USE_MULTIPLAYER_MENU	1
+#else
+#define DXX_USE_MULTIPLAYER_MENU	0
+#endif
+
 // Menu IDs...
 
 namespace dcx {
@@ -110,7 +117,7 @@ enum class main_menu_item_index : uint8_t
 {
 	start_new_singleplayer_game = 0,
 	load_existing_singleplayer_game,
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 	open_multiplayer_submenu,
 #endif
 	open_options_submenu,
@@ -134,7 +141,7 @@ struct main_menu_items
 	main_menu_items();
 };
 
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 enum class netgame_menu_item_index : uint8_t
 {
 	start_new_multiplayer_game,
@@ -168,7 +175,7 @@ main_menu_items::main_menu_items()
 {
 	nm_set_item_menu(m[main_menu_item_index::start_new_singleplayer_game], TXT_NEW_GAME);
 	nm_set_item_menu(m[main_menu_item_index::load_existing_singleplayer_game], TXT_LOAD_GAME);
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 	nm_set_item_menu(m[main_menu_item_index::open_multiplayer_submenu], TXT_MULTIPLAYER_);
 #endif
 
@@ -371,11 +378,11 @@ static window_event_result do_new_game_menu(const d_select_event &);
 void do_sandbox_menu();
 #endif
 int select_demo();
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 static void do_multi_player_menu();
 #endif
 
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 struct netgame_menu : netgame_menu_items, newmenu
 {
 	netgame_menu(grs_canvas &src) :
@@ -759,7 +766,7 @@ window_event_result dispatch_main_menu_option(const d_select_event &select_event
 			RegisterPlayer();
 			break;
 
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 		case main_menu_item_index::open_multiplayer_submenu:
 			do_multi_player_menu();
 			break;
@@ -781,7 +788,7 @@ window_event_result dispatch_main_menu_option(const d_select_event &select_event
 	return window_event_result::handled;		// stay in main menu unless quitting
 }
 
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 window_event_result dispatch_multiplayer_menu_option(const d_select_event &select_event)
 {
 	switch (static_cast<netgame_menu_item_index>(select_event.citem))
@@ -2081,8 +2088,19 @@ void hud_config()
 	(void)menu;
 }
 
+#ifdef __EMSCRIPTEN__
+/* The page sets the resolution, and the browser always synchronizes */
+#define DXX_RESOLUTION_GRAPHICS_MENU(VERB)
+#define DXX_VSYNC_GRAPHICS_MENU(VERB)
+#else
+#define DXX_RESOLUTION_GRAPHICS_MENU(VERB)	\
+	DXX_MENUITEM(VERB, MENU, "Screen resolution...", opt_gr_screenres)
+#define DXX_VSYNC_GRAPHICS_MENU(VERB)	\
+	DXX_MENUITEM(VERB, CHECK, "VSync", opt_gr_vsync, CGameCfg.VSync)
+#endif
+
 #define DXX_GRAPHICS_MENU(VERB)	\
-	DXX_MENUITEM(VERB, MENU, "Screen resolution...", opt_gr_screenres)	\
+	DXX_RESOLUTION_GRAPHICS_MENU(VERB)	\
 	DXX_MENUITEM(VERB, MENU, "HUD Options...", opt_gr_hudmenu)	\
 	DXX_MENUITEM(VERB, SLIDER, TXT_BRIGHTNESS, opt_gr_brightness, gr_palette_get_gamma(), 0, 16)	\
 	DXX_MENUITEM(VERB, TEXT, "", blank1)	\
@@ -2108,7 +2126,7 @@ struct graphics_config_menu_items
 #define DXX_OGL1_GRAPHICS_MENU(VERB)	\
 	DXX_MENUITEM(VERB, CHECK, "Transparency Effects", opt_gr_alphafx, PlayerCfg.AlphaEffects)	\
 	DXX_MENUITEM(VERB, CHECK, "Colored Dynamic Light", opt_gr_dynlightcolor, PlayerCfg.DynLightColor)	\
-	DXX_MENUITEM(VERB, CHECK, "VSync", opt_gr_vsync, CGameCfg.VSync)	\
+	DXX_VSYNC_GRAPHICS_MENU(VERB)	\
 	DXX_MENUITEM(VERB, CHECK, "4x multisampling", opt_gr_multisample, CGameCfg.Multisample)	\
 
 #if DXX_BUILD_DESCENT == 1
@@ -2170,15 +2188,22 @@ window_event_result graphics_config_menu::event_handler(const d_event &event)
 		case event_type::newmenu_selected:
 		{
 			auto &citem = static_cast<const d_select_event &>(event).citem;
+#ifndef __EMSCRIPTEN__
 			if (citem == opt_gr_screenres)
 				window_create<screen_resolution_menu>();
-			else if (citem == opt_gr_hudmenu)
+			else
+#endif
+			if (citem == opt_gr_hudmenu)
 				hud_config();
 			return window_event_result::handled;		// stay in menu
 		}
 		case event_type::window_close:
 #if DXX_USE_OGL
-			if (CGameCfg.VSync != m[opt_gr_vsync].value || CGameCfg.Multisample != m[opt_gr_multisample].value)
+			if (
+#ifndef __EMSCRIPTEN__
+				CGameCfg.VSync != m[opt_gr_vsync].value ||
+#endif
+				CGameCfg.Multisample != m[opt_gr_multisample].value)
 			{
 				struct warn_might_need_restart : passive_messagebox
 				{
@@ -2202,7 +2227,9 @@ window_event_result graphics_config_menu::event_handler(const d_event &event)
 #endif
 			PlayerCfg.AlphaEffects = m[opt_gr_alphafx].value;
 			PlayerCfg.DynLightColor = m[opt_gr_dynlightcolor].value;
+#ifndef __EMSCRIPTEN__
 			CGameCfg.VSync = m[opt_gr_vsync].value;
+#endif
 			CGameCfg.Multisample = m[opt_gr_multisample].value;
 #endif
 			CGameCfg.GammaLevel = m[opt_gr_brightness].value;
@@ -2904,7 +2931,7 @@ void gameplay_config()
 	(void)menu;
 }
 
-#if DXX_USE_UDP
+#if DXX_USE_MULTIPLAYER_MENU
 window_event_result netgame_menu::event_handler(const d_event &event)
 {
 	switch (event.type)

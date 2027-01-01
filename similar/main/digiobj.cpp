@@ -727,7 +727,7 @@ void digi_resume_digi_sounds()
 // slot because the sound was done playing.
 void digi_end_soundobj(sound_object &s)
 {
-	Assert(s.flags & sound_object_flag::used);
+	Assert(static_cast<bool>(s.flags & sound_object_flag::used));
 	assert(s.channel != sound_channel::None);
 
 	N_active_sound_objects--;

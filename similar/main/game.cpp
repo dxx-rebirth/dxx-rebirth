@@ -679,8 +679,14 @@ void calc_frame_time()
 		if (multiplayer)
 			multi_do_frame(); // during long wait, keep packets flowing
 		if (may_sleep)
-			timer_delay_ms(1);
+			/* Sleep once instead of many times, unless there are packets */
+			timer_delay_ms(multiplayer ? 1 : std::max(1, f2i((bound - (timer_value - sync_timer_value)) * 1000)));
 	}
+
+#ifdef __EMSCRIPTEN__
+	/* The browser shows no frames while the page is hidden */
+	FrameTime = std::min(FrameTime, F1_0 / 4);
+#endif
 
 	if ( cheats.turbo )
 		FrameTime *= 2;

@@ -42,6 +42,7 @@ def get_Werror_sequence(active_cxxflags: list[str], warning_flags: collections.a
 
 host_platform = enum.Enum('host_platform', (
 	'darwin',
+	'emscripten',
 	'freebsd',
 	'haiku1',
 	'linux',
@@ -2761,6 +2762,16 @@ int a;
 			self.successful_flags['CXXFLAGS'].append('-Wno-unused-lambda-capture')
 
 	@_custom_test
+	def check_compiler_warn_unused_but_set_global(self,context):
+		'''
+Recent versions of clang warn about variables with static storage duration
+that are written, but never read.  The game has several such variables, which
+are statistics to be examined with a debugger.
+'''
+		if not self.Compile(context, text='static int unused_counter;', main='++unused_counter;', msg='whether compiler allows global counters that are never read'):
+			self.successful_flags['CXXFLAGS'].append('-Wno-unused-but-set-global')
+
+	@_custom_test
 	def check_compiler_overzealous_warn_extension_string_literal_operator_template(self,context):
 		'''
 String literal operator templates are a GNU extension.  GCC accepts them
@@ -3803,13 +3814,13 @@ class DXXCommon(LazyObjectConstructor):
 			return self.debug
 		# automatic setup for raspberrypi
 		def default_opengles(self):
-			if self.raspberrypi in ('yes',):
+			if self.raspberrypi in ('yes',) or self.host_platform == host_platform.emscripten.name:
 				return True
 			return False
 		def default_gles_shim(self):
-			return False
+			return self.host_platform == host_platform.emscripten.name
 		def default_sdl2(self):
-			if self.raspberrypi in ('mesa',) or self.host_platform == host_platform.darwin.name:
+			if self.raspberrypi in ('mesa',) or self.host_platform in (host_platform.darwin.name, host_platform.emscripten.name):
 				return True
 			return False
 		@classmethod
@@ -4383,6 +4394,41 @@ class DXXCommon(LazyObjectConstructor):
 				CXXFLAGS = ['-pthread'],
 			)
 
+	# Settings to apply to Emscripten builds, which run in a browser.  See
+	# `web/build.sh`.
+	class EmscriptenPlatformSettings(_PlatformSettings):
+		ogllibs = ()
+		def adjust_environment(self,program,env):
+			ports = [
+				'-sUSE_SDL=2',
+				'-sUSE_SDL_IMAGE=2',
+				'-sSDL2_IMAGE_FORMATS=pcx',
+				'-sUSE_SDL_MIXER=2',
+				'-sSDL2_MIXER_FORMATS=mid',
+			]
+			# The game waits for the next frame deep inside of its functions.
+			# JSPI suspends the whole program there, which only works when no
+			# JavaScript function is in between.  The default implementation of
+			# C++ exceptions uses such functions, so let WebAssembly handle
+			# exceptions.
+			common = ports + ['-fwasm-exceptions']
+			env.Append(
+				CXXFLAGS = common + ['-include', 'common/arch/web/libcxx.h'],
+				LINKFLAGS = common + [
+					'-sJSPI',
+					'-sENVIRONMENT=web',
+					'-sMIN_WEBGL_VERSION=1',
+					'-sMAX_WEBGL_VERSION=1',
+					'-sINITIAL_MEMORY=64mb',
+					'-sALLOW_MEMORY_GROWTH',
+					'-sSTACK_SIZE=2mb',
+					'-sFORCE_FILESYSTEM',
+					'-sEXPORTED_RUNTIME_METHODS=FS,ccall',
+					'-sEXIT_RUNTIME',
+				],
+			)
+			env['PROGSUFFIX'] = '.js'
+
 	class HaikuPlatformSettings(LinuxPlatformSettings):
 		def adjust_environment(self,program,env):
 			# Note: the lack of super() is deliberate.  Haiku does not want the
@@ -4858,6 +4904,8 @@ class DXXCommon(LazyObjectConstructor):
 		match platform_name:
 			case host_platform.darwin:
 				return cls.DarwinPlatformSettings
+			case host_platform.emscripten:
+				return cls.EmscriptenPlatformSettings
 			case host_platform.haiku1:
 				return cls.HaikuPlatformSettings
 			case host_platform.linux | host_platform.freebsd | host_platform.openbsd:
@@ -5187,6 +5235,12 @@ class DXXArchive(DXXCommon):
 		get_platform_objects = LazyObjectConstructor.create_lazy_object_getter((
 			'common/arch/cocoa/messagebox.mm',
 		))
+
+	class EmscriptenPlatformSettings(DXXCommon.EmscriptenPlatformSettings):
+		get_platform_objects = LazyObjectConstructor.create_lazy_object_getter((
+'common/arch/sdl/messagebox.cpp',
+'common/arch/web/web.cpp',
+))
 
 	class LinuxPlatformSettings(DXXCommon.LinuxPlatformSettings):
 		__get_sdl2_objects = LazyObjectConstructor.create_lazy_object_getter((

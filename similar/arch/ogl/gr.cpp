@@ -50,6 +50,7 @@
 #include "console.h"
 #include "config.h"
 #include "vers_id.h"
+#include "web.h"
 
 #if defined(__APPLE__) && defined(__MACH__)
 #include <OpenGL/glu.h>
@@ -178,6 +179,9 @@ void ogl_swap_buffers_internal(void)
 #endif
 #endif
 	sync_helper.after_swap();
+#ifdef __EMSCRIPTEN__
+	web_wait_frame();
+#endif
 }
 
 }
@@ -726,7 +730,12 @@ int gr_set_mode(screen_mode mode)
 		return 0;
 	*grd_curscreen = {};
 	grd_curscreen->set_screen_width_height(w, h);
+#ifdef __EMSCRIPTEN__
+	/* The picture always has the size of the page, with square pixels */
+	grd_curscreen->sc_aspect = F1_0;
+#else
 	grd_curscreen->sc_aspect = fixdiv(grd_curscreen->get_screen_width() * CGameCfg.AspectX, grd_curscreen->get_screen_height() * CGameCfg.AspectY);
+#endif
 	gr_init_canvas(grd_curscreen->sc_canvas, gr_new_bm_data, bm_mode::ogl, w, h);
 
 	ogl_init_window(w,h);//platform specific code
@@ -780,6 +789,10 @@ void gr_set_attributes(void)
 #if !DXX_USE_OGLES
 	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 16);
 	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE,0);
+#ifdef __EMSCRIPTEN__
+	/* Otherwise, the page would shine through the picture */
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 0);
+#endif
 	SDL_GL_SetAttribute(SDL_GL_ACCUM_RED_SIZE,0);
 	SDL_GL_SetAttribute(SDL_GL_ACCUM_GREEN_SIZE,0);
 	SDL_GL_SetAttribute(SDL_GL_ACCUM_BLUE_SIZE,0);
