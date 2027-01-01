@@ -210,7 +210,8 @@ void touch_update_page()
 	newmenu_item *text_field{};
 	if (front && front == Game_wind)
 	{
-		if (Endlevel_sequence == endlevel_sequence::off)
+		/* After the ship was destroyed, the game waits for any button */
+		if (Endlevel_sequence == endlevel_sequence::off && Player_dead_state != player_dead_state::exploded)
 			screen = web_screen::game;
 	}
 	else if (Automap_active)

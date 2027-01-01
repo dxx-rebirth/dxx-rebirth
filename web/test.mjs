@@ -303,12 +303,14 @@ async function toMenu(page, name = PILOT) {
 	await page.untilScreen('menu');
 }
 
-// From the main menu into the first level
-async function toLevel(page) {
+// From the main menu into the first level. Harder means less time to escape
+async function toLevel(page, harder = 0) {
 	await page.key(...ENTER);
 	await page.untilScreen('text');
 	await page.key(...ENTER);
 	await page.untilScreen('menu');
+	for (let i = 0; i < harder; i++)
+		await page.key(...DOWN);
 	await page.key(...ENTER);
 	await sleep(800);
 	for (let i = 0; i < 20 && await page.screen() !== 'game'; i++) {	// briefing
@@ -600,6 +602,56 @@ const SCENARIOS = {
 		await page.clickAt(0.4, 0.43);		// options
 		await sleep(700);
 		await page.screenshot('5-options');
+		return page;
+	},
+
+	// The reactor explodes: escape from the mine or die, the score, and the briefing of the next level
+	async level_end({ url }) {
+		const page = await Page.open('level_end', url + SOON);
+		await page.load(1);
+		await toMenu(page);
+		await toLevel(page, 3);
+		await page.type('gabbagabbahey');
+		await page.type('poboys');
+		await sleep(500);
+		await page.screenshot('1-countdown');
+		await page.until('the explosion', `Touch.getScreen() !== 'game'`, 75);
+		await page.screenshot('2-after');
+		for (let i = 0; i < 15 && await page.screen() !== 'game'; i++) {
+			await page.key(...(i % 2 ? ESCAPE : ENTER));
+			await sleep(1200);
+			await page.screenshot(`3-${i}`);
+		}
+		await page.untilScreen('game');
+		await changes(page, 'flying in the next level', () => page.key('a', 'KeyA', 65, 1000));
+		await page.screenshot('4-next');
+		return page;
+	},
+
+	// The ship is destroyed. Any touch must continue, not only a key
+	async death({ url }) {
+		const page = await Page.open('death', url + SOON, { mobile: PHONE });
+		await page.load(1);
+		await toMenu(page);
+		await toLevel(page, 3);
+		await page.key('ArrowDown', 'ArrowDown', 40, 500);
+		for (let i = 0; i < 7; i++) {
+			await page.key(' ', 'Space', 32, 150);		// missiles into the wall
+			await sleep(600);
+		}
+		await page.key('ArrowUp', 'ArrowUp', 38, 400);
+		const forward = { key: 'a', code: 'KeyA', windowsVirtualKeyCode: 65 };
+		await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...forward });
+		await page.until('the robots win', `Touch.getScreen() !== 'game'`, 150);
+		await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...forward });
+		await sleep(500);
+		await page.screenshot('1-destroyed');
+		for (let i = 0; i < 20 && await page.screen() !== 'game'; i++) {
+			await page.tapAt({ x: 420, y: 200 });
+			await sleep(500);
+		}
+		await page.untilScreen('game');
+		await page.screenshot('2-again');
 		return page;
 	},
 
