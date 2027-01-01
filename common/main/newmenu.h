@@ -488,6 +488,8 @@ enum class mission_filter_mode : bool
 
 unsigned get_border_x(const grs_canvas &canvas);
 unsigned get_border_y(const grs_canvas &canvas);
+/* `allowed_chars` has pairs of the first and last character of each range */
+bool char_allowed(char c, const char *allowed_chars);
 
 }
 

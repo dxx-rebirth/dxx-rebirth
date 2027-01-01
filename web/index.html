@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<!-- Part of DXX-Rebirth's web version, in the style of the pages of Breeze 2K and No Gravity -->
+<html lang="en">
+<head>
+	<title>Descent</title>
+	<meta charset="utf-8">
+	<meta name="description" content="DXX-Rebirth, the source port of Descent and Descent II, for the web">
+	<meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	<meta name="theme-color" content="#000000">
+	<meta name="mobile-web-app-capable" content="yes">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<link rel="icon" href="icon.png">
+	<style>
+	:root {
+		--accent: #f0a030;
+	}
+	a {
+		color: var(--accent);
+	}
+	/* Safari on phones hides its address bar only if the page can scroll: so the page is as high as the screen
+	   without the bar (100vh), and the game as high as what's visible (100dvh). */
+	html {
+		height: 100vh;
+		background: black;
+	}
+	body {
+		color: #ccc;
+		font: 16px monospace;
+		margin: 0;
+		position: relative;
+		height: 100vh;
+		height: 100dvh;
+		display: flex;
+		flex-direction: column;
+		overflow-x: hidden;
+	}
+	body.playing {
+		touch-action: none;
+	}
+	#view {
+		flex: 1;
+		min-height: 0;
+		position: relative;
+	}
+	canvas {
+		display: block;
+		position: absolute;
+		inset: 0;
+		width: 100% !important;
+		height: 100% !important;
+		outline: none;
+		touch-action: none;
+	}
+
+	/* Start screen, loading, messages */
+	#overlay {
+		position: absolute;
+		inset: 0 0 auto;
+		min-height: 100%;		/* if it doesn't fit, the page scrolls */
+		box-sizing: border-box;
+		z-index: 2;
+		display: none;
+		flex-direction: column;
+		align-items: center;
+		padding: 20px;
+		text-align: center;
+		background: #000a;
+	}
+	body.start #overlay, body.loading #overlay, body.message #overlay {
+		display: flex;
+	}
+	#start, #loading, #message {
+		display: none;
+		margin: auto;
+	}
+	body.start:not(.message) #start, body.loading:not(.message) #loading, body.message #message {
+		display: block;
+	}
+	h1 {
+		margin: 0 0 12px;
+		color: var(--accent);
+	}
+	button {
+		font: inherit;
+		color: #fff;
+		background: #222;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px 20px;
+		cursor: pointer;
+	}
+	.game {
+		font-size: 22px;
+		padding: 14px 28px;
+		margin: 8px;
+	}
+	.game small {
+		display: block;
+		font-size: 13px;
+		color: #999;
+	}
+	#start > small {
+		display: block;
+		line-height: 1.6;
+		margin-top: 12px;
+		color: #999;
+	}
+	#start small button {
+		padding: 4px 12px;
+	}
+	body.touch .keyboard, body:not(.touch) .fingers {
+		display: none;
+	}
+	#spinner {
+		width: 48px;
+		height: 48px;
+		margin: 0 auto 16px;
+		border: 3px solid #333;
+		border-left-color: var(--accent);
+		border-radius: 50%;
+		animation: spin 1.1s infinite linear;
+	}
+	@keyframes spin {
+		to { transform: rotate(360deg); }
+	}
+	#message {
+		padding: 8px 20px 20px;
+		border-radius: 12px;
+		background: #000d;
+	}
+	#message p {
+		max-width: 500px;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+	}
+
+	/* Touch controls: over the picture in landscape, below it in portrait */
+	#touch {
+		--key: clamp(42px, 13.5vh, 64px);
+		--edge: 12px;
+		display: none;
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		pointer-events: none;
+		touch-action: none;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	body.touch.running:not(.message) #touch {
+		display: block;
+	}
+	/* In menus, a touch on the picture goes to the game */
+	body.playing #touch {
+		pointer-events: auto;
+	}
+	.key {
+		box-sizing: border-box;
+		display: none;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid #f0b060a0;
+		border-radius: 50%;
+		background: #30180050;
+		color: #fff;
+		font-size: 11px;
+		text-align: center;
+		text-shadow: 0 0 3px #000;
+		pointer-events: auto;
+		width: var(--key);
+		height: var(--key);
+	}
+	.key.held {
+		background: #f0b060c0;
+	}
+	body.screen-game .key.in-game, body.screen-map .key.in-map, body:not(.playing) .key.in-menu {
+		display: flex;
+	}
+	body:not(.has-afterburner) #afterburner, body:not(.has-headlight) #headlight, body:not(.descent2) #guidebot {
+		display: none !important;
+	}
+	#actions {
+		position: absolute;
+		right: calc(var(--edge) + env(safe-area-inset-right));
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom));
+		display: grid;
+		grid-template: repeat(4, var(--key)) / repeat(4, var(--key));
+		gap: 6px;
+		pointer-events: none;
+	}
+	#fire_primary { grid-area: 3 / 3 / 5 / 5; width: auto; height: auto; font-size: 18px; }
+	#fire_secondary { grid-area: 2 / 2 / 4 / 3; width: auto; height: calc(var(--key) * 1.5); align-self: center; font-size: 10px; border-radius: 40%; }
+	#flare { grid-area: 4 / 2; }
+	#bomb { grid-area: 4 / 1; }
+	#slide_up { grid-area: 1 / 4; }
+	#slide_down { grid-area: 2 / 4; }
+	#bank_left { grid-area: 1 / 3; }
+	#bank_right { grid-area: 2 / 3; }
+	#afterburner { grid-area: 3 / 1; }
+
+	.bar {
+		position: absolute;
+		top: calc(8px + env(safe-area-inset-top));
+		display: flex;
+		gap: 8px;
+		pointer-events: none;
+	}
+	.bar .key {
+		width: 52px;
+		height: 38px;
+		border-radius: 12px;
+	}
+	#left { left: calc(var(--edge) + env(safe-area-inset-left)); }
+	#right { right: calc(var(--edge) + env(safe-area-inset-right)); }
+
+	/* Appears under the thumb. Until then, it shows where that is possible */
+	#stick {
+		--size: calc(var(--key) * 2.4);
+		display: none;
+		position: absolute;
+		left: calc(var(--edge) + env(safe-area-inset-left) + var(--size) / 2 + 8px);
+		bottom: calc(var(--edge) + env(safe-area-inset-bottom) + var(--size) / 2 + 8px);
+		pointer-events: none;
+	}
+	body.playing #stick {
+		display: block;
+	}
+	#stick::before {
+		content: '';
+		position: absolute;
+		width: var(--size);
+		height: var(--size);
+		translate: -50% -50%;
+		box-sizing: border-box;
+		border: 1px solid #f0b060a0;
+		border-radius: 50%;
+		background: radial-gradient(#30180010, #30180060);
+	}
+	#knob {
+		position: absolute;
+		width: var(--key);
+		height: var(--key);
+		margin: calc(var(--key) / -2);
+		box-sizing: border-box;
+		border: 1px solid #f0b060;
+		border-radius: 50%;
+		background: #805020a0;
+	}
+	#stick.held #knob {
+		background: #f0b060c0;
+	}
+
+	/* The phone's keyboard only opens for text fields of the page */
+	#text {
+		display: none;
+		position: absolute;
+		z-index: 3;
+		inset: auto 0 0;
+		padding: 12px;
+		justify-content: center;
+		background: #000c;
+	}
+	body.touch.running.screen-text:not(.message) #text {
+		display: flex;
+	}
+	#text input {
+		font: inherit;
+		min-width: 0;
+		width: 16em;
+		color: #fff;
+		background: #111;
+		border: 1px solid var(--accent);
+		border-radius: 12px;
+		padding: 10px;
+		margin-right: 8px;
+	}
+	@media (orientation: portrait) {
+		body.touch #touch {
+			--key: clamp(42px, 12vw, 64px);
+		}
+		body.touch.running #view {
+			margin-bottom: calc(clamp(42px, 12vw, 64px) * 4 + 84px + env(safe-area-inset-bottom));
+		}
+		.bar { top: auto; bottom: calc(clamp(42px, 12vw, 64px) * 4 + 38px + env(safe-area-inset-bottom)); gap: 4px; }
+		.bar .key { width: 48px; }
+		#text { inset: auto 0 30%; }
+	}
+	</style>
+</head>
+<body class="start">
+	<div id="view">
+		<canvas id="canvas" tabindex="-1"></canvas>
+	</div>
+
+	<div id="touch">
+		<div id="stick"><div id="knob"></div></div>
+		<div id="actions">
+			<div id="bank_left" class="key in-game">ROLL<br>↺</div>
+			<div id="bank_right" class="key in-game">ROLL<br>↻</div>
+			<div id="slide_up" class="key in-game in-map">UP<br>▲</div>
+			<div id="slide_down" class="key in-game in-map">DOWN<br>▼</div>
+			<div id="afterburner" class="key in-game">BURN</div>
+			<div id="bomb" class="key in-game">BOMB</div>
+			<div id="flare" class="key in-game">FLARE</div>
+			<div id="fire_secondary" class="key in-game">MISSILE</div>
+			<div id="fire_primary" class="key in-game">FIRE</div>
+		</div>
+		<div id="left" class="bar">
+			<div id="escape" class="key in-game in-map in-menu"><span id="escapetext">MENU</span></div>
+			<div id="map" class="key in-game">MAP</div>
+			<div id="guidebot" class="key in-game">GUIDE</div>
+		</div>
+		<div id="right" class="bar">
+			<div id="headlight" class="key in-game">LIGHT</div>
+			<div id="next_primary" class="key in-game">GUN ▸</div>
+			<div id="next_secondary" class="key in-game">MISL ▸</div>
+		</div>
+	</div>
+
+	<form id="text">
+		<input id="textfield" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" aria-label="Text">
+		<button>OK</button>
+	</form>
+
+	<div id="overlay">
+		<div id="start">
+			<h1>DXX-Rebirth</h1>
+			<button class="game" id="game1">Descent<small>Shareware · @SIZE1@ MB</small></button>
+			<button class="game" id="game2">Descent II<small>Demo · @SIZE2@ MB</small></button>
+			<small>
+				<span class="keyboard">
+					Turn: mouse or arrow keys · Move: A, Z, Q, E and the number pad<br>
+					Fire: left mouse button or Ctrl · Missile: right mouse button or Space<br>
+					Flare: F · Map: Tab · Game menu: Escape · Help: F1<br>
+					You can change the keys in the options. Gamepads work, too.
+				</span>
+				<span class="fingers">
+					Left thumb: move, forward and sideways<br>
+					Right thumb: drag anywhere to turn, also from the fire buttons<br>
+					MENU has the options, and saves and loads games
+				</span><br><br>
+				<span id="saves">
+					Pilots and saved games stay in this browser.
+					<button id="export" type="button">Export</button>
+					<button id="import" type="button">Import</button>
+					<input id="importfile" type="file" accept=".json,application/json" hidden><br>
+					<span id="savestatus" role="status"></span>
+				</span><br>
+				Descent © 1993-1999 Parallax Software Corporation ·
+				<a href="https://github.com/dxx-rebirth/dxx-rebirth">DXX-Rebirth</a> ·
+				<a href="https://github.com/midzer/dxx-rebirth">Source code of this version</a> ·
+				<a href="COPYING.txt">License</a>
+			</small>
+		</div>
+		<div id="loading">
+			<div id="spinner"></div>
+			<div id="progress">Loading…</div>
+		</div>
+		<div id="message" role="alert">
+			<p id="messagetext"></p>
+			<button id="retry">Retry</button>
+		</div>
+	</div>
+
+	<script src="saves.js?@PAGE_HASH@"></script>
+	<script src="touch.js?@PAGE_HASH@"></script>
+	<script src="page.js?@PAGE_HASH@"></script>
+</body>
+</html>

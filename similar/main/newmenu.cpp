@@ -536,11 +536,6 @@ static bool char_disallowed(char c, const char *const allowed_chars)
 	return true;
 }
 
-static bool char_allowed(char c, const char *const allowed_chars)
-{
-	return !char_disallowed(c, allowed_chars);
-}
-
 static void strip_end_whitespace( char * text )
 {
 	char *ns = text;
@@ -553,6 +548,11 @@ static void strip_end_whitespace( char * text )
 	*ns = 0;
 }
 
+}
+
+bool char_allowed(char c, const char *const allowed_chars)
+{
+	return !char_disallowed(c, allowed_chars);
 }
 
 int newmenu_do2(const menu_title title, const menu_subtitle subtitle, const std::ranges::subrange<newmenu_item *> items, const newmenu_subfunction subfunction, void *const userdata, const int citem, const menu_filename filename)

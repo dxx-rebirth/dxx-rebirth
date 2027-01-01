@@ -5496,6 +5496,7 @@ class DXXProgram(DXXCommon):
 'similar/main/texmerge.cpp',
 'similar/main/text.cpp',
 'similar/main/titles.cpp',
+'similar/main/touch.cpp',
 'similar/main/vclip.cpp',
 'similar/main/wall.cpp',
 'similar/main/weapon.cpp',

@@ -45,6 +45,7 @@ COPYRIGHT 1993-1999 PARALLAX SOFTWARE CORPORATION.  ALL RIGHTS RESERVED.
 #include "gamefont.h"
 #include "u_mem.h"
 #include "kconfig.h"
+#include "touch.h"
 #include "digi.h"
 #include "key.h"
 #include "mouse.h"
@@ -2029,6 +2030,10 @@ void kconfig_end_loop(control_info &Controls, const fix frametime)
 		if (Controls.forward_thrust_time == 0)
 			Controls.forward_thrust_time = fixmul(Cruise_speed, frametime) / 100;
 	}
+
+#ifdef __EMSCRIPTEN__
+	touch_add_controls(Controls, frametime);
+#endif
 
 	//----------- Clamp values between -FrameTime and FrameTime
 	clamp_kconfig_control_with_overrun(Controls.vertical_thrust_time, frametime, Controls.excess_vertical_thrust_time, frametime * PlayerCfg.MouseOverrun[player_config_mouse_index::slide_ud]);
